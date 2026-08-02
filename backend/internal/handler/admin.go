@@ -12,6 +12,7 @@ import (
 	"linjinforum/internal/audit"
 	"linjinforum/internal/middleware"
 	"linjinforum/internal/model"
+	"linjinforum/internal/settings"
 )
 
 // AdminHandler 管理后台接口（统计/用户/内容/标签/审计）。
@@ -182,6 +183,26 @@ func (h *AdminHandler) DeleteTag(c *gin.Context) {
 		return
 	}
 	OK(c, gin.H{"deleted": true})
+}
+
+// ---- 站点设置 ----
+
+type siteSettingsReq struct {
+	SiteName string `json:"site_name" binding:"required,min=1,max=64"`
+}
+
+// UpdateSettings 更新站点设置（当前支持站点名称）。
+func (h *AdminHandler) UpdateSettings(c *gin.Context) {
+	var req siteSettingsReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		Err(c, http.StatusBadRequest, "站点名称不能为空且不超过 64 字")
+		return
+	}
+	if err := settings.Set(h.db, model.SettingSiteName, strings.TrimSpace(req.SiteName)); err != nil {
+		Err(c, http.StatusInternalServerError, "保存失败")
+		return
+	}
+	OK(c, gin.H{"site_name": strings.TrimSpace(req.SiteName)})
 }
 
 // ---- 审计规则 ----

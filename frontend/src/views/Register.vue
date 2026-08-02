@@ -4,10 +4,12 @@ import { useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
 import { register } from '@/api/auth'
 import { useUserStore } from '@/stores/user'
+import { useSiteStore } from '@/stores/site'
 import { generateSecurePassword, validatePasswordClient } from '@/utils/password'
 
 const router = useRouter()
 const userStore = useUserStore()
+const siteStore = useSiteStore()
 const loading = ref(false)
 
 const form = reactive({
@@ -50,7 +52,7 @@ async function onSubmit() {
     })
     userStore.setToken(res.token)
     userStore.setUser(res.user)
-    message.success('注册成功，欢迎加入麟烬论坛')
+    message.success(`注册成功，欢迎加入${siteStore.name}`)
     router.push('/')
   } finally {
     loading.value = false
@@ -60,7 +62,7 @@ async function onSubmit() {
 
 <template>
   <div class="auth-page">
-    <a-card class="auth-card" title="注册麟烬论坛">
+    <a-card class="auth-card" :title="`注册${siteStore.name}`">
       <a-form layout="vertical" :model="form" @finish="onSubmit">
         <a-form-item label="用户名" name="username">
           <a-input v-model:value="form.username" placeholder="2-20 位字符" autocomplete="username" />

@@ -6,9 +6,10 @@
 
 - **社区核心**：版块 / 帖子（Markdown + XSS 清洗，图床直链独占一行自动嵌入图片）/ 嵌套评论 / 点赞 / 标签 / 全文搜索（PG tsvector，SQLite LIKE 降级）
 - **社交**：站内通知（回复/点赞）、私信会话、个人主页（主题/回复/获赞统计）
-- **账户**：注册登录（bcrypt + JWT）、密码强制 ≥64 位随机字符（注册/改密页内置安全密码生成器）、首个注册用户自动成为管理员
+- **账户**：注册登录（bcrypt + JWT）、密码强制 ≥64 位随机字符（内置安全密码生成器）、首个注册用户自动成为管理员
+- **登录方式**：密码登录；TOTP 二步验证免密登录（兼容 Google/Microsoft Authenticator，扫码或手动添加）；第三方 OAuth 登录（GitHub / Google / Telegram，可选启用）
 - **内容治理**：正则违禁词审计（命中拒绝发布，管理后台维护规则）、用户举报（帖子/楼层一键举报，管理员审核忽略或删除）
-- **管理后台**：仪表盘（含待处理举报提醒）、用户管理（封禁/角色）、版块管理、内容审核、举报审核、审计规则、标签管理
+- **管理后台**：仪表盘（含待处理举报提醒）、用户管理（封禁/角色）、版块管理、内容审核、举报审核、审计规则、标签管理、站点设置（自定义论坛名称）
 
 ## 技术栈
 
@@ -134,6 +135,16 @@ Compose 内的 Nginx 仅监听 80（容器内）。生产上 HTTPS 建议二选�
 2. **改造 web 容器**：挂载证书与 443 监听配置到 `deploy/nginx/nginx.conf`，并把 compose 端口映射改为 `443:443`。
 
 反代层已正确传递 `X-Forwarded-Proto/For`，后端无需额外改动。
+
+## 登录方式配置
+
+三种登录方式，密码登录默认可用，其余按需启用：
+
+- **TOTP 二步验证免密登录**：用户在「设置 → 二步验证」用验证器 App（Google Authenticator、Microsoft Authenticator 等）扫码或手动添加密钥（验证器中显示为「站点名 (用户名)」），启用后即可在登录页「验证码登录」页签用 6 位动态码免密登录。无需任何服务端配置。
+- **GitHub / Google OAuth**：在对应平台创建 OAuth 应用，回调地址填 `<FORUM_EXTERNAL_URL>/api/auth/oauth/{github|google}/callback`，将 client id/secret 配置到环境变量（见 `.env.example`）。配置后登录页自动出现对应按钮。
+- **Telegram 登录**：`@BotFather` 创建 Bot，`/setdomain` 绑定站点域名，配置 `FORUM_TELEGRAM_BOT_TOKEN` 与 `FORUM_TELEGRAM_BOT_NAME`。
+
+> OAuth 场景务必配置 `FORUM_EXTERNAL_URL` 为站点对外地址（含协议），或确保反向代理正确传递 `X-Forwarded-Proto`，否则回调地址可能不匹配。站点名称在「管理后台 → 站点设置」中修改，实时全站生效。
 
 ## 安全说明
 

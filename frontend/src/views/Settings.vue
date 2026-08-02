@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
+import QRCode from 'qrcode'
 import { useUserStore } from '@/stores/user'
 import { updatePassword, updateProfile } from '@/api/social'
+import { totpConfirm, totpDisable, totpSetup, type TOTPSetup } from '@/api/auth'
 import { generateSecurePassword, validatePasswordClient } from '@/utils/password'
 
 const router = useRouter()
@@ -68,6 +70,60 @@ async function savePassword() {
   }
 }
 
+// ---- 二步验证（TOTP）----
+const totpEnabled = computed(() => !!userStore.user?.totp_enabled)
+const totpInfo = ref<TOTPSetup | null>(null)
+const totpQR = ref('')
+const totpCode = ref('')
+const totpBusy = ref(false)
+const disableCode = ref('')
+
+async function startTOTPSetup() {
+  totpBusy.value = true
+  try {
+    totpInfo.value = await totpSetup()
+    await nextTick()
+    totpQR.value = await QRCode.toDataURL(totpInfo.value.url, { width: 220, margin: 1 })
+  } finally {
+    totpBusy.value = false
+  }
+}
+
+async function confirmTOTP() {
+  const code = totpCode.value.trim()
+  if (!/^\d{6}$/.test(code)) {
+    message.warning('请输入验证器上的 6 位数字验证码')
+    return
+  }
+  totpBusy.value = true
+  try {
+    await totpConfirm(code)
+    message.success('二步验证已启用，现在可以在登录页使用「验证码登录」免密登录')
+    totpInfo.value = null
+    totpCode.value = ''
+    await userStore.loadUser()
+  } finally {
+    totpBusy.value = false
+  }
+}
+
+async function doDisableTOTP() {
+  const code = disableCode.value.trim()
+  if (!/^\d{6}$/.test(code)) {
+    message.warning('请输入验证器上的 6 位数字验证码')
+    return
+  }
+  totpBusy.value = true
+  try {
+    await totpDisable(code)
+    message.success('二步验证已解绑')
+    disableCode.value = ''
+    await userStore.loadUser()
+  } finally {
+    totpBusy.value = false
+  }
+}
+
 onMounted(async () => {
   await userStore.loadUser()
   if (!userStore.user) {
@@ -95,6 +151,81 @@ onMounted(async () => {
         </a-form-item>
         <a-button type="primary" :loading="savingProfile" @click="saveProfile">保存资料</a-button>
       </a-form>
+    </a-card>
+
+    <a-card title="二步验证（TOTP）">
+      <template #extra>
+        <a-tag :color="totpEnabled ? 'green' : undefined">
+          {{ totpEnabled ? '已启用' : '未启用' }}
+        </a-tag>
+      </template>
+
+      <!-- 已启用：解绑 -->
+      <template v-if="totpEnabled">
+        <a-typography-paragraph type="secondary">
+          已绑定验证器，登录页可选择「验证码登录」用 6 位动态码免密登录。
+          解绑需输入当前验证码：
+        </a-typography-paragraph>
+        <a-space>
+          <a-input
+            v-model:value="disableCode"
+            placeholder="000000"
+            :maxlength="6"
+            style="width: 140px; letter-spacing: 3px; font-family: Consolas, monospace"
+          />
+          <a-popconfirm title="解绑后将无法使用验证码登录，确定？" @confirm="doDisableTOTP">
+            <a-button danger :loading="totpBusy">解绑</a-button>
+          </a-popconfirm>
+        </a-space>
+      </template>
+
+      <!-- 未启用：绑定流程 -->
+      <template v-else>
+        <template v-if="!totpInfo">
+          <a-typography-paragraph type="secondary">
+            绑定后可用 Google Authenticator、Microsoft Authenticator 等验证器 App
+            生成的 6 位动态码<b>免密码登录</b>。
+          </a-typography-paragraph>
+          <a-button type="primary" :loading="totpBusy" @click="startTOTPSetup">开始绑定</a-button>
+        </template>
+
+        <template v-else>
+          <div class="totp-setup">
+            <div class="qr-box">
+              <img v-if="totpQR" :src="totpQR" alt="TOTP 二维码" />
+              <div class="qr-caption">验证器 App 扫码添加</div>
+            </div>
+            <div class="manual-box">
+              <a-typography-paragraph type="secondary" style="margin-bottom: 8px">
+                无法扫码？在验证器中选择「手动输入」并填写：
+              </a-typography-paragraph>
+              <a-descriptions :column="1" size="small" bordered>
+                <a-descriptions-item label="发行方（论坛）">{{ totpInfo.issuer }}</a-descriptions-item>
+                <a-descriptions-item label="账户">{{ totpInfo.account }}</a-descriptions-item>
+                <a-descriptions-item label="密钥">
+                  <a-typography-text :copyable="{ text: totpInfo.secret }" class="secret">
+                    {{ totpInfo.secret }}
+                  </a-typography-text>
+                </a-descriptions-item>
+              </a-descriptions>
+              <a-typography-paragraph type="secondary" style="margin: 12px 0 8px">
+                添加成功后（显示为「{{ totpInfo.issuer }} ({{ totpInfo.account }})」），输入当前
+                6 位验证码完成绑定：
+              </a-typography-paragraph>
+              <a-space>
+                <a-input
+                  v-model:value="totpCode"
+                  placeholder="000000"
+                  :maxlength="6"
+                  style="width: 140px; letter-spacing: 3px; font-family: Consolas, monospace"
+                />
+                <a-button type="primary" :loading="totpBusy" @click="confirmTOTP">确认启用</a-button>
+                <a-button @click="totpInfo = null">取消</a-button>
+              </a-space>
+            </div>
+          </div>
+        </template>
+      </template>
     </a-card>
 
     <a-card title="修改密码">
@@ -127,12 +258,51 @@ onMounted(async () => {
   </div>
 </template>
 
-<style scoped>
+<style scoped lang="scss">
 .settings {
   display: flex;
   flex-direction: column;
   gap: 16px;
   max-width: 720px;
   margin: 0 auto;
+}
+
+.totp-setup {
+  display: flex;
+  gap: 24px;
+  align-items: flex-start;
+
+  @media (max-width: 640px) {
+    flex-direction: column;
+  }
+
+  .qr-box {
+    flex-shrink: 0;
+    text-align: center;
+
+    img {
+      width: 180px;
+      height: 180px;
+      border: 1px solid var(--ant-color-border-secondary, #f0f0f0);
+      border-radius: 8px;
+    }
+
+    .qr-caption {
+      margin-top: 6px;
+      font-size: 12.5px;
+      color: var(--ant-color-text-tertiary, #999);
+    }
+  }
+
+  .manual-box {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .secret {
+    font-family: 'SFMono-Regular', Consolas, Menlo, monospace;
+    font-size: 12.5px;
+    word-break: break-all;
+  }
 }
 </style>

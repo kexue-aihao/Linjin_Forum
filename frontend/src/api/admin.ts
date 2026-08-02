@@ -16,6 +16,12 @@ export async function fetchStats(): Promise<AdminStats> {
   return res.data
 }
 
+// ---- 站点设置 ----
+
+export async function updateSiteSettings(payload: { site_name: string }): Promise<void> {
+  await request.put('/admin/settings', payload)
+}
+
 // ---- 用户 ----
 
 export async function fetchAdminUsers(page = 1, q = ''): Promise<PageResult<User>> {

@@ -33,6 +33,8 @@ type User struct {
 	Status       UserStatus     `gorm:"size:16;default:active;not null" json:"status"`
 	ThreadCount  int            `gorm:"default:0" json:"thread_count"`
 	PostCount    int            `gorm:"default:0" json:"post_count"`
+	TOTPSecret   string         `gorm:"size:64" json:"-"`                        // TOTP 密钥（绑定中/已启用）
+	TOTPEnabled  bool           `gorm:"default:false" json:"totp_enabled"`       // 二步验证已启用
 	CreatedAt    time.Time      `json:"created_at"`
 	UpdatedAt    time.Time      `json:"updated_at"`
 	DeletedAt    gorm.DeletedAt `gorm:"index" json:"-"`
@@ -53,6 +55,7 @@ func (u *User) Public() *User {
 		Status:      u.Status,
 		ThreadCount: u.ThreadCount,
 		PostCount:   u.PostCount,
+		TOTPEnabled: u.TOTPEnabled,
 		CreatedAt:   u.CreatedAt,
 	}
 }

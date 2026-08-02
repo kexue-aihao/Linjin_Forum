@@ -8,6 +8,7 @@ export interface User {
   bio: string
   thread_count?: number
   post_count?: number
+  totp_enabled?: boolean
   created_at: string
 }
 

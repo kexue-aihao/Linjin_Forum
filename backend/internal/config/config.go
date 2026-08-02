@@ -30,6 +30,15 @@ type Config struct {
 	JWTSecret      string // JWT 签名密钥（生产必须配置，留空则开发模式自动生成）
 	JWTExpireHours int    // JWT 有效期（小时）
 
+	// OAuth 登录（对应 client id/secret 均配置时该提供商生效）
+	ExternalURL             string // 站点对外地址（如 https://bbs.example.com），OAuth 回调用；留空按请求推导
+	OAuthGitHubClientID     string
+	OAuthGitHubClientSecret string
+	OAuthGoogleClientID     string
+	OAuthGoogleClientSecret string
+	TelegramBotToken        string // Telegram 登录组件校验用
+	TelegramBotName         string // Telegram Bot 用户名（不含 @），前端组件加载用
+
 	// 其他
 	AppName        string
 	AdminBootstrap bool // 首次启动是否允许创建管理员
@@ -56,6 +65,15 @@ func Load() (*Config, error) {
 		SQLitePath:       getEnv("FORUM_DB_SQLITE_PATH", "forum.db"),
 		JWTSecret:        getEnv("FORUM_JWT_SECRET", ""),
 		JWTExpireHours:   getEnvInt("FORUM_JWT_EXPIRE_HOURS", 168),
+
+		ExternalURL:             getEnv("FORUM_EXTERNAL_URL", ""),
+		OAuthGitHubClientID:     getEnv("FORUM_OAUTH_GITHUB_CLIENT_ID", ""),
+		OAuthGitHubClientSecret: getEnv("FORUM_OAUTH_GITHUB_CLIENT_SECRET", ""),
+		OAuthGoogleClientID:     getEnv("FORUM_OAUTH_GOOGLE_CLIENT_ID", ""),
+		OAuthGoogleClientSecret: getEnv("FORUM_OAUTH_GOOGLE_CLIENT_SECRET", ""),
+		TelegramBotToken:        getEnv("FORUM_TELEGRAM_BOT_TOKEN", ""),
+		TelegramBotName:         getEnv("FORUM_TELEGRAM_BOT_NAME", ""),
+
 		AppName:          getEnv("FORUM_APP_NAME", "麟烬论坛"),
 		AdminBootstrap:   getEnvBool("FORUM_ADMIN_BOOTSTRAP", true),
 	}

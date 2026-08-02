@@ -55,10 +55,20 @@ func (r *Router) Register(engine *gin.Engine) {
 		})
 	})
 
+	// 站点公开信息（站点名 + 可用登录方式）
+	siteHandler := handler.NewSiteHandler(r.db, r.cfg)
+	api.GET("/site", siteHandler.Info)
+
 	// 认证
 	authHandler := handler.NewAuthHandler(r.db, r.cfg)
+	totpHandler := handler.NewTOTPHandler(r.db, r.cfg, siteHandler)
+	oauthHandler := handler.NewOAuthHandler(r.db, r.cfg)
 	auth := api.Group("/auth")
 	{
+		auth.POST("/login-totp", totpHandler.Login)
+		auth.GET("/oauth/:provider", oauthHandler.Redirect)
+		auth.GET("/oauth/:provider/callback", oauthHandler.Callback)
+		auth.POST("/oauth/telegram", oauthHandler.TelegramLogin)
 		auth.POST("/register", authHandler.Register)
 		auth.POST("/login", authHandler.Login)
 		auth.GET("/me", middleware.AuthRequired(r.cfg), authHandler.Me)
@@ -141,6 +151,9 @@ func (r *Router) Register(engine *gin.Engine) {
 	{
 		me.PUT("/profile", userHandler.UpdateProfile)
 		me.PUT("/password", userHandler.UpdatePassword)
+		me.POST("/totp/setup", totpHandler.Setup)
+		me.POST("/totp/confirm", totpHandler.Confirm)
+		me.POST("/totp/disable", totpHandler.Disable)
 	}
 
 	// 内容举报（登录）
@@ -152,6 +165,7 @@ func (r *Router) Register(engine *gin.Engine) {
 	admin := api.Group("/admin", middleware.AuthRequired(r.cfg), middleware.AdminRequired())
 	{
 		admin.GET("/stats", adminHandler.Stats)
+		admin.PUT("/settings", adminHandler.UpdateSettings)
 
 		adminBoards := admin.Group("/boards")
 		{

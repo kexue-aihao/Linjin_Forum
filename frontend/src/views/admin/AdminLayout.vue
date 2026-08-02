@@ -17,6 +17,7 @@ const menu = [
   { key: 'admin-reports', label: '⚠️ 举报审核', path: '/admin/reports' },
   { key: 'admin-audit', label: '🚫 审计规则', path: '/admin/audit' },
   { key: 'admin-tags', label: '🏷 标签管理', path: '/admin/tags' },
+  { key: 'admin-site', label: '⚙️ 站点设置', path: '/admin/site' },
 ]
 
 const activeKey = computed(() => (route.name as string) || 'admin-dashboard')

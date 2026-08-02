@@ -35,6 +35,14 @@ services:
       FORUM_APP_NAME: 麟烬论坛
       FORUM_ADMIN_BOOTSTRAP: "true"
       GIN_MODE: release
+      # 第三方登录（可选，不用可留空/删除）；FORUM_EXTERNAL_URL 填你的站点域名
+      FORUM_EXTERNAL_URL: ""
+      FORUM_OAUTH_GITHUB_CLIENT_ID: ""
+      FORUM_OAUTH_GITHUB_CLIENT_SECRET: ""
+      FORUM_OAUTH_GOOGLE_CLIENT_ID: ""
+      FORUM_OAUTH_GOOGLE_CLIENT_SECRET: ""
+      FORUM_TELEGRAM_BOT_TOKEN: ""
+      FORUM_TELEGRAM_BOT_NAME: ""
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost:8080/api/health"]
       interval: 30s

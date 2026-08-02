@@ -116,6 +116,12 @@ const router = createRouter({
               meta: { title: '审计规则' },
             },
             {
+              path: 'site',
+              name: 'admin-site',
+              component: () => import('@/views/admin/Site.vue'),
+              meta: { title: '站点设置' },
+            },
+            {
               path: 'reports',
               name: 'admin-reports',
               component: () => import('@/views/admin/Reports.vue'),
@@ -136,6 +142,18 @@ const router = createRouter({
       name: 'register',
       component: () => import('@/views/Register.vue'),
       meta: { title: '注册' },
+    },
+    {
+      path: '/oauth/result',
+      name: 'oauth-result',
+      component: () => import('@/views/OAuthResult.vue'),
+      meta: { title: '登录中' },
+    },
+    {
+      path: '/oauth/result',
+      name: 'oauth-result',
+      component: () => import('@/views/OAuthResult.vue'),
+      meta: { title: '第三方登录' },
     },
     {
       path: '/:pathMatch(.*)*',

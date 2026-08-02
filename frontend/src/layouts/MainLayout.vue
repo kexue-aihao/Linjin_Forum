@@ -3,11 +3,13 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useThemeStore } from '@/stores/theme'
 import { useUserStore } from '@/stores/user'
+import { useSiteStore } from '@/stores/site'
 import { fetchMessageUnread, fetchNotificationUnread } from '@/api/social'
 
 const router = useRouter()
 const themeStore = useThemeStore()
 const userStore = useUserStore()
+const siteStore = useSiteStore()
 
 const loggedIn = computed(() => !!userStore.token)
 const user = computed(() => userStore.user)
@@ -46,6 +48,7 @@ function onLogout() {
 watch(loggedIn, refreshBadges)
 
 onMounted(() => {
+  siteStore.load()
   userStore.loadUser()
   refreshBadges()
   pollTimer = window.setInterval(refreshBadges, 30_000)
@@ -61,7 +64,7 @@ onBeforeUnmount(() => {
     <a-layout-header class="header">
       <div class="logo" @click="router.push('/')">
         <span class="logo-icon">🔥</span>
-        <span class="logo-text">麟烬论坛</span>
+        <span class="logo-text">{{ siteStore.name }}</span>
       </div>
 
       <div class="search-box">
@@ -119,7 +122,7 @@ onBeforeUnmount(() => {
     <a-layout-content class="content">
       <router-view />
     </a-layout-content>
-    <a-layout-footer class="footer">麟烬论坛 ©2026 · 现代化社区论坛</a-layout-footer>
+    <a-layout-footer class="footer">{{ siteStore.name }} ©2026 · 现代化社区论坛</a-layout-footer>
   </a-layout>
 </template>
 

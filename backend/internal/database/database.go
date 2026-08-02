@@ -58,6 +58,8 @@ func Open(cfg *config.Config) (*gorm.DB, error) {
 		&model.Message{},
 		&model.AuditRule{},
 		&model.Report{},
+		&model.Setting{},
+		&model.OAuthIdentity{},
 	); err != nil {
 		return nil, fmt.Errorf("数据库迁移失败: %w", err)
 	}
