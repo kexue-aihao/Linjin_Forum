@@ -25,10 +25,11 @@ func NewThreadHandler(db *gorm.DB) *ThreadHandler {
 }
 
 type threadCreateReq struct {
-	BoardID uint     `json:"board_id" binding:"required"`
-	Title   string   `json:"title" binding:"required,min=2,max=200"`
-	Content string   `json:"content" binding:"required,min=1"`
-	Tags    []string `json:"tags" binding:"max=8"`
+	BoardID uint           `json:"board_id" binding:"required"`
+	Title   string         `json:"title" binding:"required,min=2,max=200"`
+	Content string         `json:"content" binding:"required,min=1"`
+	Tags    []string       `json:"tags" binding:"max=8"`
+	Poll    *pollCreateReq `json:"poll"`
 }
 
 type threadUpdateReq struct {
@@ -46,8 +47,22 @@ func (h *ThreadHandler) Create(c *gin.Context) {
 	}
 	uid := middleware.CurrentUserID(c)
 
-	// 内容审计：标题与正文命中违禁规则则拒绝发布
-	if v := audit.Check(h.db, req.Title, req.Content); v != nil {
+	// 投票参数先行校验，避免帖子入库后投票创建失败留下半成品
+	var poll *model.Poll
+	if req.Poll != nil {
+		var msg string
+		if poll, msg = buildPoll(req.Poll); msg != "" {
+			Err(c, http.StatusBadRequest, msg)
+			return
+		}
+	}
+
+	// 内容审计：标题、正文与投票文本命中违禁规则则拒绝发布
+	auditTexts := []string{req.Title, req.Content}
+	if req.Poll != nil {
+		auditTexts = append(auditTexts, req.Poll.auditTexts()...)
+	}
+	if v := audit.Check(h.db, auditTexts...); v != nil {
 		Err(c, http.StatusBadRequest, v.Message())
 		return
 	}
@@ -66,7 +81,19 @@ func (h *ThreadHandler) Create(c *gin.Context) {
 		ContentHTML: markdown.RenderToHTML(req.Content),
 		Status:      model.ThreadNormal,
 	}
-	if err := h.db.Create(&thread).Error; err != nil {
+	err := h.db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(&thread).Error; err != nil {
+			return err
+		}
+		if poll != nil {
+			poll.ThreadID = thread.ID
+			if err := tx.Create(poll).Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
 		Err(c, http.StatusInternalServerError, "发布帖子失败")
 		return
 	}
@@ -85,7 +112,7 @@ func (h *ThreadHandler) Create(c *gin.Context) {
 	h.db.Model(&model.User{}).Where("id = ?", uid).
 		UpdateColumn("thread_count", gorm.Expr("thread_count + 1"))
 
-	Created(c, h.loadThread(thread.ID))
+	Created(c, h.loadThread(thread.ID, uid))
 }
 
 // List 帖子分页列表（公开）。支持 board_id、sort=latest|hot。
@@ -113,7 +140,8 @@ func (h *ThreadHandler) List(c *gin.Context) {
 		return
 	}
 
-	q = q.Preload("Author").Preload("Board").Preload("Tags")
+	// Poll 仅用于列表页展示「投票」徽标，不加载选项与个人状态
+	q = q.Preload("Author").Preload("Board").Preload("Tags").Preload("Poll")
 	switch sort {
 	case "hot":
 		q = q.Order("threads.is_pinned desc").
@@ -147,12 +175,14 @@ func (h *ThreadHandler) Get(c *gin.Context) {
 	}
 
 	var thread model.Thread
-	err = h.db.Preload("Author").Preload("Board").Preload("Tags").First(&thread, id).Error
+	err = h.db.Preload("Author").Preload("Board").Preload("Tags").
+		Preload("Poll.Options", orderPollOptions).First(&thread, id).Error
 	if err != nil {
 		Err(c, http.StatusNotFound, "帖子不存在")
 		return
 	}
 	thread.Author = thread.Author.Public()
+	attachPollState(h.db, thread.Poll, middleware.CurrentUserID(c))
 
 	// 浏览量 +1，返回值同步更新
 	h.db.Model(&model.Thread{}).Where("id = ?", id).
@@ -201,7 +231,7 @@ func (h *ThreadHandler) Update(c *gin.Context) {
 		Err(c, http.StatusInternalServerError, "标签处理失败")
 		return
 	}
-	OK(c, h.loadThread(thread.ID))
+	OK(c, h.loadThread(thread.ID, middleware.CurrentUserID(c)))
 }
 
 // Delete 删除帖子（作者本人或管理员），软删除并回退计数。
@@ -299,13 +329,16 @@ func (h *ThreadHandler) canModify(c *gin.Context, t *model.Thread) bool {
 	return middleware.CurrentUserRole(c) == "admin"
 }
 
-// loadThread 预加载作者/版块/标签后返回（作者脱敏）。
-func (h *ThreadHandler) loadThread(id uint) *model.Thread {
+// loadThread 预加载作者/版块/标签/投票后返回（作者脱敏，投票附带 uid 的个人状态）。
+func (h *ThreadHandler) loadThread(id, uid uint) *model.Thread {
 	var t model.Thread
-	if err := h.db.Preload("Author").Preload("Board").Preload("Tags").First(&t, id).Error; err != nil {
+	err := h.db.Preload("Author").Preload("Board").Preload("Tags").
+		Preload("Poll.Options", orderPollOptions).First(&t, id).Error
+	if err != nil {
 		return nil
 	}
 	t.Author = t.Author.Public()
+	attachPollState(h.db, t.Poll, uid)
 	return &t
 }
 

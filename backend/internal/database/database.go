@@ -46,7 +46,7 @@ func Open(cfg *config.Config) (*gorm.DB, error) {
 	sqlDB.SetConnMaxLifetime(time.Hour)
 
 	// 自动迁移：users/boards/threads/posts/likes/tags/notifications/messages
-	// audit_rules/reports + thread_tags 连接表
+	// audit_rules/reports/settings/oauth_identities/polls + thread_tags 连接表
 	if err := db.AutoMigrate(
 		&model.User{},
 		&model.Board{},
@@ -60,6 +60,9 @@ func Open(cfg *config.Config) (*gorm.DB, error) {
 		&model.Report{},
 		&model.Setting{},
 		&model.OAuthIdentity{},
+		&model.Poll{},
+		&model.PollOption{},
+		&model.PollVote{},
 	); err != nil {
 		return nil, fmt.Errorf("数据库迁移失败: %w", err)
 	}

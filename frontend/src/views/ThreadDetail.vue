@@ -18,6 +18,7 @@ import type { Post, Thread } from '@/types'
 import { fullTime, relativeTime } from '@/utils/time'
 import MarkdownEditor from '@/components/MarkdownEditor.vue'
 import MarkdownView from '@/components/MarkdownView.vue'
+import PollCard from '@/components/PollCard.vue'
 import UserAvatar from '@/components/UserAvatar.vue'
 
 const route = useRoute()
@@ -233,6 +234,14 @@ onMounted(async () => {
         </div>
 
         <MarkdownView :html="thread.content_html || ''" class="content" />
+
+        <PollCard
+          v-if="thread.poll"
+          :poll="thread.poll"
+          :thread-id="threadId"
+          :logged-in="loggedIn"
+          @require-login="router.push({ name: 'login', query: { redirect: route.fullPath } })"
+        />
 
         <div class="tag-line">
           <a-tag

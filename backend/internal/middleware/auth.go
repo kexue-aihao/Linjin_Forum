@@ -56,6 +56,32 @@ func AuthRequired(cfg *config.Config) gin.HandlerFunc {
 	}
 }
 
+// AuthOptional 尝试解析 Authorization 头，凭证有效则注入用户上下文；
+// 缺失或无效不拦截请求。供公开接口在用户已登录时返回个性化状态（如投票记录）。
+func AuthOptional(cfg *config.Config) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		header := c.GetHeader("Authorization")
+		if strings.HasPrefix(header, "Bearer ") {
+			tokenStr := strings.TrimPrefix(header, "Bearer ")
+			token, err := jwt.Parse(tokenStr, func(t *jwt.Token) (any, error) {
+				if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
+					return nil, errors.New("unexpected signing method")
+				}
+				return []byte(cfg.JWTSecret), nil
+			})
+			if err == nil && token.Valid {
+				if claims, ok := token.Claims.(jwt.MapClaims); ok {
+					if sub, ok := claims["sub"].(float64); ok {
+						c.Set(ctxUserID, uint(sub))
+						c.Set(ctxUserRole, claims["role"])
+					}
+				}
+			}
+		}
+		c.Next()
+	}
+}
+
 // AdminRequired 要求当前用户为管理员（需在 AuthRequired 之后使用）。
 func AdminRequired() gin.HandlerFunc {
 	return func(c *gin.Context) {

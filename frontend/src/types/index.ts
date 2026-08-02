@@ -29,6 +29,28 @@ export interface Tag {
   thread_count?: number
 }
 
+export interface PollOption {
+  id: number
+  poll_id: number
+  label: string
+  position: number
+  vote_count: number
+}
+
+export interface Poll {
+  id: number
+  thread_id: number
+  question: string
+  max_choices: number
+  ends_at?: string | null
+  voter_count: number
+  ended: boolean
+  options?: PollOption[]
+  /** 未登录 null；已登录未投票 []；已投票为所选选项 ID */
+  my_option_ids?: number[] | null
+  created_at: string
+}
+
 export interface Thread {
   id: number
   board_id: number
@@ -46,6 +68,7 @@ export interface Thread {
   author?: User
   board?: Board
   tags?: Tag[]
+  poll?: Poll | null
   created_at: string
   updated_at: string
 }

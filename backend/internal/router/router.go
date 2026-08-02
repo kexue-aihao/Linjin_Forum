@@ -82,15 +82,17 @@ func (r *Router) Register(engine *gin.Engine) {
 		boards.GET("/:id", boardHandler.Get)
 	}
 
-	// 帖子（公开读 / 登录写）
+	// 帖子（公开读 / 登录写）；详情用可选鉴权以便返回当前用户投票状态
 	threadHandler := handler.NewThreadHandler(r.db)
+	pollHandler := handler.NewPollHandler(r.db)
 	threads := api.Group("/threads")
 	{
 		threads.GET("", threadHandler.List)
-		threads.GET("/:id", threadHandler.Get)
+		threads.GET("/:id", middleware.AuthOptional(r.cfg), threadHandler.Get)
 		threads.POST("", middleware.AuthRequired(r.cfg), threadHandler.Create)
 		threads.PUT("/:id", middleware.AuthRequired(r.cfg), threadHandler.Update)
 		threads.DELETE("/:id", middleware.AuthRequired(r.cfg), threadHandler.Delete)
+		threads.POST("/:id/vote", middleware.AuthRequired(r.cfg), pollHandler.Vote)
 	}
 
 	// 楼层/评论（公开读 / 登录写）

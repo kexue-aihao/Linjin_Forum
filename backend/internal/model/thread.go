@@ -31,6 +31,7 @@ type Thread struct {
 	Author        *User          `gorm:"foreignKey:AuthorID" json:"author,omitempty"`
 	Board         *Board         `gorm:"foreignKey:BoardID" json:"board,omitempty"`
 	Tags          []Tag          `gorm:"many2many:thread_tags" json:"tags,omitempty"`
+	Poll          *Poll          `gorm:"foreignKey:ThreadID" json:"poll,omitempty"`
 	CreatedAt     time.Time      `json:"created_at"`
 	UpdatedAt     time.Time      `json:"updated_at"`
 	DeletedAt     gorm.DeletedAt `gorm:"index" json:"-"`

@@ -1,5 +1,5 @@
 import request from './request'
-import type { Board, PageResult, Post, Tag, Thread } from '@/types'
+import type { Board, PageResult, Poll, Post, Tag, Thread } from '@/types'
 
 // ---- 版块 ----
 
@@ -33,11 +33,20 @@ export async function fetchThread(id: number): Promise<Thread> {
   return res.data
 }
 
+export interface PollPayload {
+  question: string
+  options: string[]
+  max_choices: number
+  /** 0 表示长期有效 */
+  duration_days: number
+}
+
 export interface ThreadPayload {
   board_id: number
   title: string
   content: string
   tags: string[]
+  poll?: PollPayload | null
 }
 
 export async function createThread(payload: ThreadPayload): Promise<Thread> {
@@ -77,6 +86,15 @@ export async function createPost(threadId: number, content: string, parentId = 0
 
 export async function deletePost(id: number): Promise<void> {
   await request.delete(`/posts/${id}`)
+}
+
+// ---- 投票 ----
+
+export async function votePoll(threadId: number, optionIds: number[]): Promise<Poll> {
+  const res = (await request.post(`/threads/${threadId}/vote`, {
+    option_ids: optionIds,
+  })) as { data: Poll }
+  return res.data
 }
 
 // ---- 点赞 ----

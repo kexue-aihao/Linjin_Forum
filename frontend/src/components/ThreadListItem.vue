@@ -17,6 +17,7 @@ const router = useRouter()
         <a-tag v-if="thread.is_pinned" color="red" class="flag">置顶</a-tag>
         <a-tag v-if="thread.is_essence" color="gold" class="flag">精华</a-tag>
         <a-tag v-if="thread.status === 'locked'" class="flag">🔒</a-tag>
+        <a-tag v-if="thread.poll" color="blue" class="flag">📊 投票</a-tag>
         <span class="title">{{ thread.title }}</span>
       </div>
       <div class="meta">
