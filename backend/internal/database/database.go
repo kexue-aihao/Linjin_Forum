@@ -28,6 +28,10 @@ func Open(cfg *config.Config) (*gorm.DB, error) {
 
 	db, err := gorm.Open(dialector, &gorm.Config{
 		Logger: logger.Default.LogMode(logger.Warn),
+		// 本项目用 "0 = 无" 约定表达可选关联（如顶层楼层 parent_id=0、系统通知 actor_id=0），
+		// 由应用层校验引用有效性；数据库外键会拒绝这类合法写入（PG 强制、SQLite 默认不强制，
+		// 曾导致「本地正常、线上回复失败」），故关闭自动建外键。
+		DisableForeignKeyConstraintWhenMigrating: true,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("连接数据库失败: %w", err)
@@ -58,10 +62,50 @@ func Open(cfg *config.Config) (*gorm.DB, error) {
 		return nil, fmt.Errorf("数据库迁移失败: %w", err)
 	}
 
+	// 历史部署清理：早期版本迁移创建过与 "0 = 无" 约定冲突的外键，逐个移除（幂等）
+	if cfg.DBDriver == "pg" {
+		if err := dropLegacyConstraints(db); err != nil {
+			return nil, fmt.Errorf("清理历史外键约束失败: %w", err)
+		}
+	}
+
 	if err := seed(db); err != nil {
 		return nil, fmt.Errorf("初始化种子数据失败: %w", err)
 	}
 	return db, nil
+}
+
+// dropLegacyConstraints 移除旧版本在 PG 上创建的、与 "0 = 无" 语义冲突的外键约束。
+// 按列查询 information_schema 定位约束名（不依赖 GORM 命名规则），不存在则跳过。
+func dropLegacyConstraints(db *gorm.DB) error {
+	type fkRow struct {
+		TableName      string
+		ConstraintName string
+	}
+	var rows []fkRow
+	err := db.Raw(`
+		SELECT DISTINCT tc.table_name, tc.constraint_name
+		FROM information_schema.table_constraints tc
+		JOIN information_schema.key_column_usage kcu
+		  ON tc.constraint_name = kcu.constraint_name
+		 AND tc.table_schema = kcu.table_schema
+		WHERE tc.constraint_type = 'FOREIGN KEY'
+		  AND tc.table_schema = current_schema()
+		  AND (
+		       (tc.table_name = 'posts'         AND kcu.column_name = 'parent_id')
+		    OR (tc.table_name = 'notifications' AND kcu.column_name IN ('actor_id', 'thread_id'))
+		  )`).Scan(&rows).Error
+	if err != nil {
+		return err
+	}
+	for _, r := range rows {
+		if err := db.Exec(fmt.Sprintf(
+			`ALTER TABLE %q DROP CONSTRAINT IF EXISTS %q`, r.TableName, r.ConstraintName,
+		)).Error; err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // seed 在空库时写入默认版块。
