@@ -1,0 +1,77 @@
+# ============================================================
+# 麟烬论坛 - Docker Compose 编排
+# 服务：app（Go 后端） + db（PostgreSQL 16） + web（Nginx 反向代理）
+#
+# 部署步骤：
+#   1. cp .env.example .env 并修改（至少配置 FORUM_JWT_SECRET）
+#   2. docker compose -f deploy/docker-compose.yml --env-file .env up -d --build
+#   3. 浏览器打开 http://<主机>:${FORUM_HTTP_PORT:-8088}，注册首个账号（自动成为管理员）
+# ============================================================
+
+services:
+  # ---- Go 后端 ----
+  app:
+    build:
+      context: ..
+      dockerfile: deploy/backend/Dockerfile
+    restart: unless-stopped
+    environment:
+      FORUM_PORT: "8080"
+      FORUM_DB_DRIVER: pg
+      FORUM_DB_HOST: db
+      FORUM_DB_PORT: "5432"
+      FORUM_DB_USER: ${FORUM_DB_USER:-forum}
+      FORUM_DB_PASSWORD: ${FORUM_DB_PASSWORD:-forum}
+      FORUM_DB_NAME: ${FORUM_DB_NAME:-forum}
+      FORUM_DB_SSLMODE: disable
+      FORUM_JWT_SECRET: ${FORUM_JWT_SECRET:?请在 .env 中配置 FORUM_JWT_SECRET}
+      FORUM_JWT_EXPIRE_HOURS: ${FORUM_JWT_EXPIRE_HOURS:-168}
+      FORUM_APP_NAME: ${FORUM_APP_NAME:-麟烬论坛}
+      FORUM_ADMIN_BOOTSTRAP: ${FORUM_ADMIN_BOOTSTRAP:-true}
+      GIN_MODE: release
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # ---- PostgreSQL ----
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${FORUM_DB_USER:-forum}
+      POSTGRES_PASSWORD: ${FORUM_DB_PASSWORD:-forum}
+      POSTGRES_DB: ${FORUM_DB_NAME:-forum}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${FORUM_DB_USER:-forum} -d ${FORUM_DB_NAME:-forum}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ---- Nginx 反向代理（唯一对外入口）----
+  web:
+    build:
+      context: ..
+      dockerfile: deploy/frontend/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "${FORUM_HTTP_PORT:-8088}:80"
+    depends_on:
+      app:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
+volumes:
+  pgdata:

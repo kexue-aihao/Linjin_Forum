@@ -1,0 +1,25 @@
+name: 麟烬论坛
+tags:
+  - 建站
+title: 现代化社区论坛
+description: 现代化社区论坛（Vue3 + Go + PostgreSQL）
+additionalProperties:
+  key: linjin-forum
+  name: 麟烬论坛
+  tags:
+    - Website
+  shortDescZh: 现代化社区论坛（Vue3 + Go + PostgreSQL）
+  shortDescEn: Modern community forum built with Vue3, Go and PostgreSQL
+  description:
+    zh: 现代化社区论坛：版块/帖子/评论/点赞/标签/搜索/通知/私信/举报审核/违禁词审计，开箱即用
+    en: Modern community forum with boards, threads, comments, likes, tags, search, notifications, DMs, report review and content audit
+  type: website
+  crossVersionUpdate: true
+  limit: 0
+  website: https://github.com/kexue-aihao/Linjin_Forum
+  github: https://github.com/kexue-aihao/Linjin_Forum
+  document: https://github.com/kexue-aihao/Linjin_Forum
+  memoryRequired: 256
+  architectures:
+    - amd64
+    - arm64

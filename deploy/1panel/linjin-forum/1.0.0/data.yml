@@ -1,0 +1,75 @@
+additionalProperties:
+  formFields:
+    # 关联 1Panel 已安装的 PostgreSQL：安装时自动创建数据库与用户，
+    # 并可在 1Panel「数据库」面板统一管理
+    - child:
+        default: ""
+        envKey: PANEL_DB_HOST
+        required: true
+        type: service
+      default: postgresql
+      envKey: PANEL_DB_TYPE
+      labelEn: Database Service
+      labelZh: 数据库服务
+      required: true
+      type: apps
+      values:
+        - label: PostgreSQL
+          value: postgresql
+    - default: linjin_forum
+      envKey: PANEL_DB_NAME
+      labelEn: Database name
+      labelZh: 数据库名
+      random: true
+      required: true
+      rule: paramCommon
+      type: text
+    - default: linjin_forum
+      envKey: PANEL_DB_USER
+      labelEn: Database username
+      labelZh: 数据库用户
+      random: true
+      required: true
+      rule: paramCommon
+      type: text
+    - default: linjin_forum
+      envKey: PANEL_DB_USER_PASSWORD
+      labelEn: Database password
+      labelZh: 数据库用户密码
+      random: true
+      required: true
+      type: password
+    - default: linjin_jwt_secret
+      envKey: FORUM_JWT_SECRET
+      labelEn: JWT secret (keep it safe)
+      labelZh: JWT 签名密钥（自动随机生成，请勿泄露）
+      random: true
+      required: true
+      type: password
+    - default: 40080
+      edit: true
+      envKey: PANEL_APP_PORT_HTTP
+      labelEn: Port
+      labelZh: 端口
+      required: true
+      rule: paramPort
+      type: number
+    - default: 麟烬论坛
+      edit: true
+      envKey: FORUM_APP_NAME
+      labelEn: Site name
+      labelZh: 站点名称
+      required: true
+      type: text
+    - default: "true"
+      edit: true
+      envKey: FORUM_ADMIN_BOOTSTRAP
+      labelEn: First registered user becomes admin
+      labelZh: 首个注册用户自动成为管理员（建站后可改为 false）
+      required: true
+      type: select
+      values:
+        - label: 开启
+          value: "true"
+        - label: 关闭
+          value: "false"

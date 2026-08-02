@@ -1,0 +1,47 @@
+# ============================================================
+# 麟烬论坛 - 1Panel「容器 → 编排」部署模板
+# （不走应用商店，直接粘贴本文件创建编排时使用）
+#
+# 使用前提：已通过 1Panel 应用商店安装 PostgreSQL。
+# 使用步骤：
+#   1. 1Panel → 数据库 → 创建数据库（记下库名/用户/密码；
+#      「访问权限」选择“所有人”或包含容器网段）
+#   2. 修改下方 FORUM_DB_* 五项与 FORUM_JWT_SECRET
+#      - FORUM_DB_HOST 填 1Panel PG 容器名（容器列表可见，
+#        形如 1Panel-postgresql-xxxx；同在 1panel-network 网络内可直连 5432）
+#   3. 1Panel → 容器 → 编排 → 创建编排，粘贴本文件启动
+#   4. 1Panel → 网站 → 创建网站 → 反向代理 → 代理地址 127.0.0.1:40080
+# ============================================================
+
+services:
+  forum:
+    image: ghcr.io/kexue-aihao/linjin-forum:latest
+    container_name: linjin-forum
+    restart: always
+    networks:
+      - 1panel-network
+    ports:
+      - "40080:8080"
+    environment:
+      FORUM_PORT: "8080"
+      FORUM_DB_DRIVER: pg
+      FORUM_DB_HOST: 1Panel-postgresql-changeme   # ← 改成你的 PG 容器名
+      FORUM_DB_PORT: "5432"
+      FORUM_DB_USER: linjin_forum                 # ← 1Panel 数据库面板创建的用户
+      FORUM_DB_PASSWORD: change_me                # ← 对应密码
+      FORUM_DB_NAME: linjin_forum                 # ← 对应库名
+      FORUM_DB_SSLMODE: disable
+      FORUM_JWT_SECRET: change_me_to_a_long_random_string_32_plus  # ← 32+ 随机字符
+      FORUM_APP_NAME: 麟烬论坛
+      FORUM_ADMIN_BOOTSTRAP: "true"
+      GIN_MODE: release
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+networks:
+  1panel-network:
+    external: true
