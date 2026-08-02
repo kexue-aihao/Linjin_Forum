@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
+import { onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
-import { register } from '@/api/auth'
+import { register, sendEmailCode } from '@/api/auth'
 import { useUserStore } from '@/stores/user'
 import { useSiteStore } from '@/stores/site'
 import { generateSecurePassword, validatePasswordClient } from '@/utils/password'
@@ -17,6 +17,37 @@ const form = reactive({
   email: '',
   password: '',
   confirm: '',
+  emailCode: '',
+})
+
+// ---- 邮箱验证码（站点开启邮箱验证时显示）----
+const codeSending = ref(false)
+const codeCooldown = ref(0)
+let cooldownTimer: number | undefined
+
+async function onSendCode() {
+  const email = form.email.trim()
+  if (!email || !email.includes('@')) {
+    message.warning('请先填写有效的邮箱地址')
+    return
+  }
+  codeSending.value = true
+  try {
+    await sendEmailCode(email)
+    message.success('验证码已发送，请查收邮件（10 分钟内有效）')
+    codeCooldown.value = 60
+    cooldownTimer = window.setInterval(() => {
+      codeCooldown.value--
+      if (codeCooldown.value <= 0 && cooldownTimer) window.clearInterval(cooldownTimer)
+    }, 1000)
+  } finally {
+    codeSending.value = false
+  }
+}
+
+onMounted(() => siteStore.load())
+onBeforeUnmount(() => {
+  if (cooldownTimer) window.clearInterval(cooldownTimer)
 })
 
 const generated = ref('')
@@ -43,12 +74,17 @@ async function onSubmit() {
     message.warning('两次输入的密码不一致')
     return
   }
+  if (siteStore.emailVerify && !form.emailCode.trim()) {
+    message.warning('请填写邮箱验证码')
+    return
+  }
   loading.value = true
   try {
     const res = await register({
       username: form.username,
       email: form.email,
       password: form.password,
+      email_code: siteStore.emailVerify ? form.emailCode.trim() : undefined,
     })
     userStore.setToken(res.token)
     userStore.setUser(res.user)
@@ -69,6 +105,16 @@ async function onSubmit() {
         </a-form-item>
         <a-form-item label="邮箱" name="email">
           <a-input v-model:value="form.email" placeholder="用于找回密码" autocomplete="email" />
+        </a-form-item>
+        <a-form-item v-if="siteStore.emailVerify" label="邮箱验证码" name="emailCode">
+          <div class="code-row">
+            <a-input v-model:value="form.emailCode" placeholder="6 位数字验证码" :maxlength="6" />
+            <a-button
+              :loading="codeSending"
+              :disabled="codeCooldown > 0"
+              @click="onSendCode"
+            >{{ codeCooldown > 0 ? `${codeCooldown}s 后重发` : '获取验证码' }}</a-button>
+          </div>
         </a-form-item>
         <a-form-item name="password">
           <template #label>
@@ -129,5 +175,14 @@ async function onSubmit() {
   font-family: 'SFMono-Regular', Consolas, Menlo, monospace;
   font-size: 12px;
   word-break: break-all;
+}
+
+.code-row {
+  display: flex;
+  gap: 8px;
+
+  :deep(.ant-input) {
+    flex: 1;
+  }
 }
 </style>

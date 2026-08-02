@@ -97,6 +97,44 @@ export async function votePoll(threadId: number, optionIds: number[]): Promise<P
   return res.data
 }
 
+// ---- 加热 / 签到积分 ----
+
+export interface HeatResult {
+  heat_count: number
+  points: number
+}
+
+export async function heatThread(threadId: number, points: number): Promise<HeatResult> {
+  const res = (await request.post(`/threads/${threadId}/heat`, { points })) as {
+    data: HeatResult
+  }
+  return res.data
+}
+
+export interface CheckinStatus {
+  checked_today: boolean
+  today_points: number
+  points: number
+  total_days: number
+}
+
+export async function fetchCheckinStatus(): Promise<CheckinStatus> {
+  const res = (await request.get('/me/checkin/status')) as { data: CheckinStatus }
+  return res.data
+}
+
+export interface CheckinResult {
+  points_earned: number
+  points: number
+  day: string
+  total_days: number
+}
+
+export async function doCheckin(): Promise<CheckinResult> {
+  const res = (await request.post('/me/checkin')) as { data: CheckinResult }
+  return res.data
+}
+
 // ---- 点赞 ----
 
 export type LikeTarget = 'thread' | 'post'

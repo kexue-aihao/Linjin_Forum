@@ -63,6 +63,8 @@ func Open(cfg *config.Config) (*gorm.DB, error) {
 		&model.Poll{},
 		&model.PollOption{},
 		&model.PollVote{},
+		&model.CheckIn{},
+		&model.HeatRecord{},
 	); err != nil {
 		return nil, fmt.Errorf("数据库迁移失败: %w", err)
 	}

@@ -14,6 +14,7 @@ import (
 	"linjinforum/internal/config"
 	"linjinforum/internal/middleware"
 	"linjinforum/internal/model"
+	"linjinforum/internal/settings"
 )
 
 // AuthHandler 用户认证相关接口。
@@ -28,9 +29,10 @@ func NewAuthHandler(db *gorm.DB, cfg *config.Config) *AuthHandler {
 }
 
 type registerReq struct {
-	Username string `json:"username" binding:"required,min=2,max=32"`
-	Email    string `json:"email" binding:"required,email,max=255"`
-	Password string `json:"password" binding:"required"`
+	Username  string `json:"username" binding:"required,min=2,max=32"`
+	Email     string `json:"email" binding:"required,email,max=255"`
+	Password  string `json:"password" binding:"required"`
+	EmailCode string `json:"email_code"` // 站点开启邮箱验证时必填
 }
 
 // 密码策略：至少 64 个字符（高强度随机串），且不超过 bcrypt 的 72 字节上限。
@@ -80,6 +82,14 @@ func (h *AuthHandler) Register(c *gin.Context) {
 	if count > 0 {
 		Err(c, http.StatusConflict, "用户名或邮箱已被注册")
 		return
+	}
+
+	// 站点开启邮箱验证时校验验证码（校验成功即消费，放在重复检查之后避免白白烧码）
+	if settings.Get(h.db, model.SettingEmailVerify, "") == "true" {
+		if !verifyEmailCode(req.Email, strings.TrimSpace(req.EmailCode)) {
+			Err(c, http.StatusUnprocessableEntity, "邮箱验证码错误或已过期")
+			return
+		}
 	}
 
 	hash, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)

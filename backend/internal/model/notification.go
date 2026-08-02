@@ -8,6 +8,7 @@ const (
 	NotifyReply   NotificationType = "reply"   // 收到回复
 	NotifyLike    NotificationType = "like"    // 被点赞
 	NotifyMessage NotificationType = "message" // 收到私信
+	NotifyHeat    NotificationType = "heat"    // 帖子被加热
 	NotifySystem  NotificationType = "system"  // 系统通知
 )
 

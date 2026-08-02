@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { message } from 'ant-design-vue'
 import { useThemeStore } from '@/stores/theme'
 import { useUserStore } from '@/stores/user'
 import { useSiteStore } from '@/stores/site'
 import { fetchMessageUnread, fetchNotificationUnread } from '@/api/social'
+import { doCheckin, fetchCheckinStatus } from '@/api/forum'
 
 const router = useRouter()
 const themeStore = useThemeStore()
@@ -34,6 +36,38 @@ async function refreshBadges() {
   }
 }
 
+// ---- 每日签到 ----
+const checkedToday = ref(false)
+const points = ref(0)
+const checkinLoading = ref(false)
+
+async function refreshCheckin() {
+  if (!userStore.token) return
+  try {
+    const s = await fetchCheckinStatus()
+    checkedToday.value = s.checked_today
+    points.value = s.points
+  } catch {
+    // 静默
+  }
+}
+
+async function onCheckin() {
+  if (checkedToday.value) {
+    message.info(`今天已签到，当前积分 ${points.value}`)
+    return
+  }
+  checkinLoading.value = true
+  try {
+    const r = await doCheckin()
+    checkedToday.value = true
+    points.value = r.points
+    message.success(`签到成功 +${r.points_earned} 积分，当前 ${r.points} 分（累计签到 ${r.total_days} 天）`)
+  } finally {
+    checkinLoading.value = false
+  }
+}
+
 function onSearch() {
   const q = searchInput.value.trim()
   if (!q) return
@@ -45,12 +79,16 @@ function onLogout() {
   router.push('/login')
 }
 
-watch(loggedIn, refreshBadges)
+watch(loggedIn, () => {
+  refreshBadges()
+  refreshCheckin()
+})
 
 onMounted(() => {
   siteStore.load()
   userStore.loadUser()
   refreshBadges()
+  refreshCheckin()
   pollTimer = window.setInterval(refreshBadges, 30_000)
 })
 
@@ -81,6 +119,15 @@ onBeforeUnmount(() => {
         </a-button>
 
         <template v-if="loggedIn">
+          <a-tooltip :title="`当前积分 ${points}，加热帖子时消耗`">
+            <a-button
+              size="small"
+              class="checkin-btn"
+              :type="checkedToday ? 'default' : 'primary'"
+              :loading="checkinLoading"
+              @click="onCheckin"
+            >{{ checkedToday ? `✓ 已签到 · ${points}` : '📅 签到' }}</a-button>
+          </a-tooltip>
           <a-tooltip title="通知">
             <a-badge :count="noticeUnread" :offset="[-2, 6]" size="small">
               <a-button type="text" class="icon-btn" @click="router.push('/notifications')">🔔</a-button>

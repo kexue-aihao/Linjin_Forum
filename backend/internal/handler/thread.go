@@ -144,8 +144,9 @@ func (h *ThreadHandler) List(c *gin.Context) {
 	q = q.Preload("Author").Preload("Board").Preload("Tags").Preload("Poll")
 	switch sort {
 	case "hot":
+		// 加热热度权重最高（1 积分 = 10 热度分），其次回复/点赞/浏览
 		q = q.Order("threads.is_pinned desc").
-			Order("(threads.like_count * 2 + threads.reply_count * 4 + threads.view_count) desc").
+			Order("(threads.heat_count * 10 + threads.like_count * 2 + threads.reply_count * 4 + threads.view_count) desc").
 			Order("threads.id desc")
 	default: // latest
 		q = q.Order("threads.is_pinned desc").
@@ -271,6 +272,11 @@ func (h *ThreadHandler) SetPinned(c *gin.Context) {
 // SetEssence 精华/取消精华（管理员）。
 func (h *ThreadHandler) SetEssence(c *gin.Context) {
 	h.setFlag(c, "is_essence")
+}
+
+// SetFeatured 官方收录/取消收录（管理员）。
+func (h *ThreadHandler) SetFeatured(c *gin.Context) {
+	h.setFlag(c, "is_featured")
 }
 
 // Lock 锁定/解锁帖子（管理员）。

@@ -18,8 +18,36 @@ export async function fetchStats(): Promise<AdminStats> {
 
 // ---- 站点设置 ----
 
-export async function updateSiteSettings(payload: { site_name: string }): Promise<void> {
+/** 站点设置全量键值（部分更新：只提交要修改的字段） */
+export interface SiteSettings {
+  site_name: string
+  external_url: string
+  smtp_host: string
+  smtp_port: string
+  smtp_user: string
+  smtp_pass: string
+  smtp_from: string
+  smtp_tls: 'ssl' | 'starttls' | 'none'
+  email_verify: 'true' | 'false'
+  oauth_github_client_id: string
+  oauth_github_client_secret: string
+  oauth_google_client_id: string
+  oauth_google_client_secret: string
+  telegram_bot_token: string
+  telegram_bot_name: string
+}
+
+export async function fetchAdminSettings(): Promise<SiteSettings> {
+  const res = (await request.get('/admin/settings')) as { data: SiteSettings }
+  return res.data
+}
+
+export async function updateSiteSettings(payload: Partial<SiteSettings>): Promise<void> {
   await request.put('/admin/settings', payload)
+}
+
+export async function sendTestMail(to: string): Promise<void> {
+  await request.post('/admin/settings/test-mail', { to })
 }
 
 // ---- 用户 ----
@@ -62,18 +90,22 @@ export async function deleteBoard(id: number): Promise<void> {
   await request.delete(`/admin/boards/${id}`)
 }
 
-// ---- 帖子管理（置顶/精华/锁定） ----
+// ---- 帖子管理（置顶/精华/锁定/官方收录） ----
 
 export async function setThreadPinned(id: number, pinned: boolean): Promise<void> {
-  await request.post(`/admin/threads/${id}/pin`, { pinned })
+  await request.post(`/admin/threads/${id}/pin`, { value: pinned })
 }
 
 export async function setThreadEssence(id: number, essence: boolean): Promise<void> {
-  await request.post(`/admin/threads/${id}/essence`, { essence })
+  await request.post(`/admin/threads/${id}/essence`, { value: essence })
 }
 
 export async function setThreadLocked(id: number, locked: boolean): Promise<void> {
   await request.post(`/admin/threads/${id}/lock`, { locked })
+}
+
+export async function setThreadFeatured(id: number, featured: boolean): Promise<void> {
+  await request.post(`/admin/threads/${id}/feature`, { value: featured })
 }
 
 // ---- 内容审核 ----

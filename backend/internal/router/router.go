@@ -63,12 +63,14 @@ func (r *Router) Register(engine *gin.Engine) {
 	authHandler := handler.NewAuthHandler(r.db, r.cfg)
 	totpHandler := handler.NewTOTPHandler(r.db, r.cfg, siteHandler)
 	oauthHandler := handler.NewOAuthHandler(r.db, r.cfg)
+	mailHandler := handler.NewMailHandler(r.db, r.cfg, siteHandler)
 	auth := api.Group("/auth")
 	{
 		auth.POST("/login-totp", totpHandler.Login)
 		auth.GET("/oauth/:provider", oauthHandler.Redirect)
 		auth.GET("/oauth/:provider/callback", oauthHandler.Callback)
 		auth.POST("/oauth/telegram", oauthHandler.TelegramLogin)
+		auth.POST("/email-code", mailHandler.SendEmailCode)
 		auth.POST("/register", authHandler.Register)
 		auth.POST("/login", authHandler.Login)
 		auth.GET("/me", middleware.AuthRequired(r.cfg), authHandler.Me)
@@ -85,6 +87,7 @@ func (r *Router) Register(engine *gin.Engine) {
 	// 帖子（公开读 / 登录写）；详情用可选鉴权以便返回当前用户投票状态
 	threadHandler := handler.NewThreadHandler(r.db)
 	pollHandler := handler.NewPollHandler(r.db)
+	heatHandler := handler.NewHeatHandler(r.db)
 	threads := api.Group("/threads")
 	{
 		threads.GET("", threadHandler.List)
@@ -93,6 +96,7 @@ func (r *Router) Register(engine *gin.Engine) {
 		threads.PUT("/:id", middleware.AuthRequired(r.cfg), threadHandler.Update)
 		threads.DELETE("/:id", middleware.AuthRequired(r.cfg), threadHandler.Delete)
 		threads.POST("/:id/vote", middleware.AuthRequired(r.cfg), pollHandler.Vote)
+		threads.POST("/:id/heat", middleware.AuthRequired(r.cfg), heatHandler.Heat)
 	}
 
 	// 楼层/评论（公开读 / 登录写）
@@ -149,6 +153,7 @@ func (r *Router) Register(engine *gin.Engine) {
 	}
 
 	// 当前用户资料维护（登录；与 /users/:id 分开避免路由通配冲突）
+	checkinHandler := handler.NewCheckinHandler(r.db)
 	me := api.Group("/me", middleware.AuthRequired(r.cfg))
 	{
 		me.PUT("/profile", userHandler.UpdateProfile)
@@ -156,6 +161,8 @@ func (r *Router) Register(engine *gin.Engine) {
 		me.POST("/totp/setup", totpHandler.Setup)
 		me.POST("/totp/confirm", totpHandler.Confirm)
 		me.POST("/totp/disable", totpHandler.Disable)
+		me.POST("/checkin", checkinHandler.Do)
+		me.GET("/checkin/status", checkinHandler.Status)
 	}
 
 	// 内容举报（登录）
@@ -163,11 +170,13 @@ func (r *Router) Register(engine *gin.Engine) {
 	api.POST("/reports", middleware.AuthRequired(r.cfg), reportHandler.Create)
 
 	// 管理后台（需管理员）
-	adminHandler := handler.NewAdminHandler(r.db)
+	adminHandler := handler.NewAdminHandler(r.db, r.cfg)
 	admin := api.Group("/admin", middleware.AuthRequired(r.cfg), middleware.AdminRequired())
 	{
 		admin.GET("/stats", adminHandler.Stats)
+		admin.GET("/settings", adminHandler.GetSettings)
 		admin.PUT("/settings", adminHandler.UpdateSettings)
+		admin.POST("/settings/test-mail", mailHandler.TestMail)
 
 		adminBoards := admin.Group("/boards")
 		{
@@ -180,6 +189,7 @@ func (r *Router) Register(engine *gin.Engine) {
 			adminThreads.POST("/:id/pin", threadHandler.SetPinned)
 			adminThreads.POST("/:id/essence", threadHandler.SetEssence)
 			adminThreads.POST("/:id/lock", threadHandler.Lock)
+			adminThreads.POST("/:id/feature", threadHandler.SetFeatured)
 		}
 		adminUsers := admin.Group("/users")
 		{

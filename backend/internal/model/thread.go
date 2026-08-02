@@ -23,6 +23,8 @@ type Thread struct {
 	ContentHTML   string         `gorm:"type:text" json:"content_html"`
 	IsPinned      bool           `gorm:"default:false;index" json:"is_pinned"`
 	IsEssence     bool           `gorm:"default:false" json:"is_essence"`
+	IsFeatured    bool           `gorm:"default:false;index" json:"is_featured"` // 官方收录
+	HeatCount     int            `gorm:"not null;default:0" json:"heat_count"`   // 热度（用户消耗积分加热）
 	ViewCount     int            `gorm:"default:0" json:"view_count"`
 	LikeCount     int            `gorm:"default:0" json:"like_count"`
 	ReplyCount    int            `gorm:"default:0" json:"reply_count"`

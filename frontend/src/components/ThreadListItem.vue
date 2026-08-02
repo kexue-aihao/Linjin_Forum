@@ -16,6 +16,7 @@ const router = useRouter()
       <div class="title-row">
         <a-tag v-if="thread.is_pinned" color="red" class="flag">置顶</a-tag>
         <a-tag v-if="thread.is_essence" color="gold" class="flag">精华</a-tag>
+        <a-tag v-if="thread.is_featured" color="purple" class="flag">🏅 收录</a-tag>
         <a-tag v-if="thread.status === 'locked'" class="flag">🔒</a-tag>
         <a-tag v-if="thread.poll" color="blue" class="flag">📊 投票</a-tag>
         <span class="title">{{ thread.title }}</span>
@@ -40,6 +41,7 @@ const router = useRouter()
       </div>
     </div>
     <div class="stats">
+      <span v-if="thread.heat_count" title="热度">🔥 {{ thread.heat_count }}</span>
       <span title="回复">💬 {{ thread.reply_count }}</span>
       <span title="点赞">👍 {{ thread.like_count }}</span>
       <span title="浏览">👁 {{ thread.view_count }}</span>

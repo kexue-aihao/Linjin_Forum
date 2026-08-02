@@ -10,6 +10,13 @@ export interface RegisterPayload {
   username: string
   email: string
   password: string
+  /** 站点开启邮箱验证时必填 */
+  email_code?: string
+}
+
+/** 发送注册邮箱验证码（站点开启邮箱验证时可用） */
+export async function sendEmailCode(email: string): Promise<void> {
+  await request.post('/auth/email-code', { email })
 }
 
 export interface LoginResult {

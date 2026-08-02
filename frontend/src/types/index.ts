@@ -8,6 +8,7 @@ export interface User {
   bio: string
   thread_count?: number
   post_count?: number
+  points?: number
   totp_enabled?: boolean
   created_at: string
 }
@@ -60,6 +61,8 @@ export interface Thread {
   content_html?: string
   is_pinned: boolean
   is_essence: boolean
+  is_featured: boolean
+  heat_count: number
   view_count: number
   like_count: number
   reply_count: number
@@ -87,7 +90,7 @@ export interface Post {
   created_at: string
 }
 
-export type NotificationType = 'reply' | 'like' | 'message' | 'system'
+export type NotificationType = 'reply' | 'like' | 'message' | 'heat' | 'system'
 
 export interface Notification {
   id: number

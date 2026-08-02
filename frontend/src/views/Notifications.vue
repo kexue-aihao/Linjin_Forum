@@ -19,6 +19,7 @@ const typeText: Record<string, string> = {
   reply: '回复了你',
   like: '赞了你的内容',
   message: '给你发了私信',
+  heat: '加热了你的帖子',
   system: '系统通知',
 }
 

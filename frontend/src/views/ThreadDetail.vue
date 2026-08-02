@@ -7,13 +7,21 @@ import {
   createPost,
   deletePost,
   deleteThread,
+  fetchCheckinStatus,
   fetchLikeStatus,
   fetchPosts,
   fetchThread,
+  heatThread,
   submitReport,
   toggleLike,
   type ReportTarget,
 } from '@/api/forum'
+import {
+  setThreadEssence,
+  setThreadFeatured,
+  setThreadLocked,
+  setThreadPinned,
+} from '@/api/admin'
 import type { Post, Thread } from '@/types'
 import { fullTime, relativeTime } from '@/utils/time'
 import MarkdownEditor from '@/components/MarkdownEditor.vue'
@@ -46,6 +54,65 @@ const me = computed(() => userStore.user)
 const canManageThread = computed(
   () => me.value && thread.value && (me.value.id === thread.value.author_id || me.value.role === 'admin'),
 )
+const isAdmin = computed(() => me.value?.role === 'admin')
+
+// ---- 加热 ----
+const heatOpen = ref(false)
+const heatPoints = ref(1)
+const myPoints = ref(0)
+const heatSubmitting = ref(false)
+
+async function openHeat() {
+  if (!loggedIn.value) {
+    router.push({ name: 'login', query: { redirect: route.fullPath } })
+    return
+  }
+  try {
+    const s = await fetchCheckinStatus()
+    myPoints.value = s.points
+  } catch {
+    myPoints.value = 0
+  }
+  if (myPoints.value <= 0) {
+    message.warning('积分不足，先去页头「签到」领取今日积分吧（每天 1-10 分）')
+    return
+  }
+  heatPoints.value = 1
+  heatOpen.value = true
+}
+
+async function doHeat() {
+  if (!thread.value) return
+  heatSubmitting.value = true
+  try {
+    const r = await heatThread(threadId, heatPoints.value)
+    thread.value.heat_count = r.heat_count
+    myPoints.value = r.points
+    heatOpen.value = false
+    message.success(`加热成功 🔥 帖子热度 +${heatPoints.value}`)
+  } finally {
+    heatSubmitting.value = false
+  }
+}
+
+// ---- 管理员操作（置顶/精华/锁定/收录） ----
+const adminActing = ref(false)
+
+async function adminToggle(kind: 'pin' | 'essence' | 'lock' | 'feature') {
+  if (!thread.value) return
+  adminActing.value = true
+  try {
+    const t = thread.value
+    if (kind === 'pin') await setThreadPinned(t.id, !t.is_pinned)
+    else if (kind === 'essence') await setThreadEssence(t.id, !t.is_essence)
+    else if (kind === 'lock') await setThreadLocked(t.id, t.status !== 'locked')
+    else await setThreadFeatured(t.id, !t.is_featured)
+    await loadThread()
+    message.success('操作成功')
+  } finally {
+    adminActing.value = false
+  }
+}
 
 async function loadThread() {
   thread.value = await fetchThread(threadId)
@@ -214,9 +281,18 @@ onMounted(async () => {
         <h1 class="title">
           <a-tag v-if="thread.is_pinned" color="red">置顶</a-tag>
           <a-tag v-if="thread.is_essence" color="gold">精华</a-tag>
+          <a-tag v-if="thread.is_featured" color="purple">🏅 官方收录</a-tag>
           <a-tag v-if="thread.status === 'locked'">🔒 已锁定</a-tag>
           {{ thread.title }}
         </h1>
+
+        <a-alert
+          v-if="thread.is_featured"
+          type="success"
+          show-icon
+          class="featured-banner"
+          message="🏅 本帖已被官方收录"
+        />
 
         <div class="author-line">
           <UserAvatar :user="thread.author" :size="36" />
@@ -231,6 +307,25 @@ onMounted(async () => {
             <a-button size="small" @click="router.push(`/threads/${thread.id}/edit`)">编辑</a-button>
             <a-button size="small" danger @click="onDeleteThread">删除</a-button>
           </template>
+          <a-dropdown v-if="isAdmin">
+            <a-button size="small" :loading="adminActing">管理 ▾</a-button>
+            <template #overlay>
+              <a-menu>
+                <a-menu-item key="pin" @click="adminToggle('pin')">
+                  {{ thread.is_pinned ? '取消置顶' : '置顶' }}
+                </a-menu-item>
+                <a-menu-item key="essence" @click="adminToggle('essence')">
+                  {{ thread.is_essence ? '取消精华' : '设为精华' }}
+                </a-menu-item>
+                <a-menu-item key="feature" @click="adminToggle('feature')">
+                  {{ thread.is_featured ? '取消官方收录' : '官方收录' }}
+                </a-menu-item>
+                <a-menu-item key="lock" @click="adminToggle('lock')">
+                  {{ thread.status === 'locked' ? '解锁' : '锁定' }}
+                </a-menu-item>
+              </a-menu>
+            </template>
+          </a-dropdown>
         </div>
 
         <MarkdownView :html="thread.content_html || ''" class="content" />
@@ -256,6 +351,7 @@ onMounted(async () => {
           <a-button :type="liked ? 'primary' : 'default'" shape="round" @click="onToggleThreadLike">
             👍 {{ liked ? '已赞' : '点赞' }} {{ likeCount }}
           </a-button>
+          <a-button shape="round" @click="openHeat">🔥 加热 {{ thread.heat_count || '' }}</a-button>
           <a-button shape="round" @click="startReply()">💬 回复</a-button>
           <a-button
             v-if="!canManageThread"
@@ -343,6 +439,25 @@ onMounted(async () => {
       </a-card>
 
       <a-modal
+        v-model:open="heatOpen"
+        title="🔥 给帖子加热"
+        :confirm-loading="heatSubmitting"
+        ok-text="加热"
+        cancel-text="取消"
+        @ok="doHeat"
+      >
+        <a-typography-paragraph type="secondary">
+          消耗积分提升帖子热度（1 积分 = 1 热度），热度越高在「热门」排序中越靠前。
+          积分通过每日签到获得（每天随机 1-10 分）。
+        </a-typography-paragraph>
+        <a-space align="center">
+          <span>加热积分：</span>
+          <a-input-number v-model:value="heatPoints" :min="1" :max="myPoints" />
+          <span class="heat-balance">当前可用 {{ myPoints }} 分</span>
+        </a-space>
+      </a-modal>
+
+      <a-modal
         v-model:open="reportOpen"
         title="举报内容"
         :confirm-loading="reportSubmitting"
@@ -397,6 +512,15 @@ onMounted(async () => {
 
 .crumb {
   margin-bottom: 12px;
+}
+
+.featured-banner {
+  margin-bottom: 16px;
+}
+
+.heat-balance {
+  font-size: 12.5px;
+  color: var(--ant-color-text-tertiary, #999);
 }
 
 .title {

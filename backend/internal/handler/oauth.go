@@ -23,6 +23,7 @@ import (
 
 	"linjinforum/internal/config"
 	"linjinforum/internal/model"
+	"linjinforum/internal/settings"
 )
 
 // OAuthHandler 第三方登录：GitHub / Google（授权码流程）+ Telegram（登录组件）。
@@ -35,6 +36,36 @@ type OAuthHandler struct {
 // NewOAuthHandler 创建第三方登录处理器。
 func NewOAuthHandler(db *gorm.DB, cfg *config.Config) *OAuthHandler {
 	return &OAuthHandler{db: db, cfg: cfg, http: &http.Client{Timeout: 15 * time.Second}}
+}
+
+// ---- 动态配置（站点设置优先，环境变量回退；管理后台可在线修改）----
+
+func (h *OAuthHandler) opt(key, fallback string) string {
+	return settings.Get(h.db, key, fallback)
+}
+
+func (h *OAuthHandler) githubClientID() string {
+	return h.opt(model.SettingOAuthGitHubID, h.cfg.OAuthGitHubClientID)
+}
+
+func (h *OAuthHandler) githubClientSecret() string {
+	return h.opt(model.SettingOAuthGitHubSecret, h.cfg.OAuthGitHubClientSecret)
+}
+
+func (h *OAuthHandler) googleClientID() string {
+	return h.opt(model.SettingOAuthGoogleID, h.cfg.OAuthGoogleClientID)
+}
+
+func (h *OAuthHandler) googleClientSecret() string {
+	return h.opt(model.SettingOAuthGoogleSecret, h.cfg.OAuthGoogleClientSecret)
+}
+
+func (h *OAuthHandler) telegramBotToken() string {
+	return h.opt(model.SettingTelegramToken, h.cfg.TelegramBotToken)
+}
+
+func (h *OAuthHandler) externalURL() string {
+	return h.opt(model.SettingExternalURL, h.cfg.ExternalURL)
 }
 
 // oauthProfile 各提供商归一化后的用户信息。
@@ -57,23 +88,23 @@ func (h *OAuthHandler) Redirect(c *gin.Context) {
 	var target string
 	switch provider {
 	case "github":
-		if h.cfg.OAuthGitHubClientID == "" {
+		if h.githubClientID() == "" {
 			Err(c, http.StatusNotFound, "GitHub 登录未启用")
 			return
 		}
 		target = "https://github.com/login/oauth/authorize?" + url.Values{
-			"client_id":    {h.cfg.OAuthGitHubClientID},
+			"client_id":    {h.githubClientID()},
 			"redirect_uri": {redirectURI},
 			"scope":        {"read:user user:email"},
 			"state":        {state},
 		}.Encode()
 	case "google":
-		if h.cfg.OAuthGoogleClientID == "" {
+		if h.googleClientID() == "" {
 			Err(c, http.StatusNotFound, "Google 登录未启用")
 			return
 		}
 		target = "https://accounts.google.com/o/oauth2/v2/auth?" + url.Values{
-			"client_id":     {h.cfg.OAuthGoogleClientID},
+			"client_id":     {h.googleClientID()},
 			"redirect_uri":  {redirectURI},
 			"response_type": {"code"},
 			"scope":         {"openid email profile"},
@@ -122,7 +153,8 @@ func (h *OAuthHandler) Callback(c *gin.Context) {
 
 // TelegramLogin Telegram 登录组件回调（POST，组件 JS 拿到用户数据后提交）。
 func (h *OAuthHandler) TelegramLogin(c *gin.Context) {
-	if h.cfg.TelegramBotToken == "" {
+	botToken := h.telegramBotToken()
+	if botToken == "" {
 		Err(c, http.StatusNotFound, "Telegram 登录未启用")
 		return
 	}
@@ -131,7 +163,7 @@ func (h *OAuthHandler) TelegramLogin(c *gin.Context) {
 		Err(c, http.StatusBadRequest, "参数不合法")
 		return
 	}
-	if !verifyTelegramAuth(payload, h.cfg.TelegramBotToken) {
+	if !verifyTelegramAuth(payload, botToken) {
 		Err(c, http.StatusUnauthorized, "Telegram 登录校验失败")
 		return
 	}
@@ -173,8 +205,8 @@ func (h *OAuthHandler) TelegramLogin(c *gin.Context) {
 func (h *OAuthHandler) githubProfile(c *gin.Context, code string) (*oauthProfile, error) {
 	// 换取 access token
 	form := url.Values{
-		"client_id":     {h.cfg.OAuthGitHubClientID},
-		"client_secret": {h.cfg.OAuthGitHubClientSecret},
+		"client_id":     {h.githubClientID()},
+		"client_secret": {h.githubClientSecret()},
 		"code":          {code},
 		"redirect_uri":  {h.callbackURL(c, "github")},
 	}
@@ -220,8 +252,8 @@ func (h *OAuthHandler) githubProfile(c *gin.Context, code string) (*oauthProfile
 
 func (h *OAuthHandler) googleProfile(c *gin.Context, code string) (*oauthProfile, error) {
 	form := url.Values{
-		"client_id":     {h.cfg.OAuthGoogleClientID},
-		"client_secret": {h.cfg.OAuthGoogleClientSecret},
+		"client_id":     {h.googleClientID()},
+		"client_secret": {h.googleClientSecret()},
 		"code":          {code},
 		"grant_type":    {"authorization_code"},
 		"redirect_uri":  {h.callbackURL(c, "google")},
@@ -455,9 +487,9 @@ func telegramField(payload map[string]any, key string) string {
 
 // ---- 工具 ----
 
-// callbackURL 计算 OAuth 回调地址：优先 FORUM_EXTERNAL_URL，否则按请求推导。
+// callbackURL 计算 OAuth 回调地址：优先站点设置/环境变量的对外地址，否则按请求推导。
 func (h *OAuthHandler) callbackURL(c *gin.Context, provider string) string {
-	base := strings.TrimRight(h.cfg.ExternalURL, "/")
+	base := strings.TrimRight(h.externalURL(), "/")
 	if base == "" {
 		scheme := "http"
 		if proto := c.GetHeader("X-Forwarded-Proto"); proto != "" {
@@ -472,7 +504,7 @@ func (h *OAuthHandler) callbackURL(c *gin.Context, provider string) string {
 
 // resultRedirect 跳转前端结果页；token/错误放 URL fragment（不进服务器访问日志）。
 func (h *OAuthHandler) resultRedirect(c *gin.Context, token, errMsg string) {
-	base := strings.TrimRight(h.cfg.ExternalURL, "/")
+	base := strings.TrimRight(h.externalURL(), "/")
 	if base == "" {
 		scheme := "http"
 		if proto := c.GetHeader("X-Forwarded-Proto"); proto != "" {
