@@ -2,6 +2,7 @@
 import { onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
+import { KeyOutlined, UserAddOutlined } from '@ant-design/icons-vue'
 import { register, sendEmailCode } from '@/api/auth'
 import { useUserStore } from '@/stores/user'
 import { useSiteStore } from '@/stores/site'
@@ -98,7 +99,14 @@ async function onSubmit() {
 
 <template>
   <div class="auth-page">
-    <a-card class="auth-card" :title="`注册${siteStore.name}`">
+    <div class="auth-shell">
+      <div class="auth-heading">
+        <div class="auth-mark"><UserAddOutlined /></div>
+        <div class="auth-kicker">加入社区</div>
+        <h1>注册{{ siteStore.name }}</h1>
+        <p>创建账号，开始参与讨论。</p>
+      </div>
+      <a-card class="auth-card" :bordered="true">
       <a-form layout="vertical" :model="form" @finish="onSubmit">
         <a-form-item label="用户名" name="username">
           <a-input v-model:value="form.username" placeholder="2-20 位字符" autocomplete="username" />
@@ -130,7 +138,9 @@ async function onSubmit() {
           <a-input-password v-model:value="form.confirm" placeholder="再次输入密码" autocomplete="new-password" />
         </a-form-item>
 
-        <a-button block style="margin-bottom: 12px" @click="onGenerate">🎲 生成安全密码</a-button>
+        <a-button block class="generate-button" @click="onGenerate">
+          <KeyOutlined /> 生成安全密码
+        </a-button>
 
         <a-alert v-if="generated" type="warning" show-icon style="margin-bottom: 12px">
           <template #message>请复制并妥善保存该密码（关闭页面后无法找回）</template>
@@ -143,12 +153,15 @@ async function onSubmit() {
           </template>
         </a-alert>
 
-        <a-button type="primary" html-type="submit" block :loading="loading">注 册</a-button>
+        <a-button type="primary" html-type="submit" block :loading="loading">
+          <UserAddOutlined /> 注册
+        </a-button>
       </a-form>
       <div class="auth-footer">
         已有账号？<router-link to="/login">直接登录</router-link>
       </div>
-    </a-card>
+      </a-card>
+    </div>
   </div>
 </template>
 
@@ -157,13 +170,63 @@ async function onSubmit() {
   display: flex;
   justify-content: center;
   align-items: center;
-  min-height: 100vh;
-  padding: 24px;
+  min-height: calc(100vh - 58px);
+  padding: 40px 24px;
+  background: var(--page-bg);
+}
+
+.auth-shell {
+  width: 100%;
+  max-width: 420px;
+}
+
+.auth-heading {
+  margin-bottom: 18px;
+  text-align: center;
+
+  .auth-mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    margin-bottom: 12px;
+    border: 1px solid var(--ant-color-border);
+    border-radius: 50%;
+    color: var(--ant-color-primary);
+    background: var(--ant-color-bg-container);
+  }
+
+  .auth-kicker {
+    color: var(--ant-color-primary);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+  }
+
+  h1 {
+    margin: 6px 0 4px;
+    font-size: 25px;
+    line-height: 1.25;
+  }
+
+  p {
+    margin: 0;
+    color: var(--ant-color-text-secondary);
+    font-size: 14px;
+  }
 }
 
 .auth-card {
   width: 100%;
-  max-width: 400px;
+
+  :deep(.ant-card-body) {
+    padding: 24px;
+  }
+}
+
+.generate-button {
+  margin-bottom: 12px;
 }
 
 .auth-footer {
@@ -183,6 +246,17 @@ async function onSubmit() {
 
   :deep(.ant-input) {
     flex: 1;
+  }
+}
+
+@media (max-width: 480px) {
+  .auth-page {
+    align-items: flex-start;
+    padding: 28px 12px 32px;
+  }
+
+  .auth-card :deep(.ant-card-body) {
+    padding: 18px 16px;
   }
 }
 </style>

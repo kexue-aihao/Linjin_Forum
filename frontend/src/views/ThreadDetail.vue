@@ -2,6 +2,19 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Modal, message } from 'ant-design-vue'
+import {
+  DeleteOutlined,
+  EditOutlined,
+  FireOutlined,
+  LikeOutlined,
+  LockOutlined,
+  MessageOutlined,
+  MoreOutlined,
+  PushpinOutlined,
+  StarOutlined,
+  TrophyOutlined,
+  WarningOutlined,
+} from '@ant-design/icons-vue'
 import { useUserStore } from '@/stores/user'
 import {
   createPost,
@@ -89,7 +102,7 @@ async function doHeat() {
     thread.value.heat_count = r.heat_count
     myPoints.value = r.points
     heatOpen.value = false
-    message.success(`加热成功 🔥 帖子热度 +${heatPoints.value}`)
+    message.success(`加热成功，帖子热度 +${heatPoints.value}`)
   } finally {
     heatSubmitting.value = false
   }
@@ -269,7 +282,7 @@ onMounted(async () => {
 <template>
   <a-spin :spinning="loading">
     <div v-if="thread" class="thread-detail">
-      <a-card :body-style="{ padding: '20px 24px' }">
+      <a-card class="thread-panel" :body-style="{ padding: '20px 24px' }">
         <a-breadcrumb class="crumb">
           <a-breadcrumb-item><a @click="router.push('/')">首页</a></a-breadcrumb-item>
           <a-breadcrumb-item v-if="thread.board">
@@ -279,11 +292,13 @@ onMounted(async () => {
         </a-breadcrumb>
 
         <h1 class="title">
-          <a-tag v-if="thread.is_pinned" color="red">置顶</a-tag>
-          <a-tag v-if="thread.is_essence" color="gold">精华</a-tag>
-          <a-tag v-if="thread.is_featured" color="purple">🏅 官方收录</a-tag>
-          <a-tag v-if="thread.status === 'locked'">🔒 已锁定</a-tag>
-          {{ thread.title }}
+          <span class="title-flags">
+            <span v-if="thread.is_pinned" class="status-badge"><PushpinOutlined /> 置顶</span>
+            <span v-if="thread.is_essence" class="status-badge"><StarOutlined /> 精华</span>
+            <span v-if="thread.is_featured" class="status-badge"><TrophyOutlined /> 官方收录</span>
+            <span v-if="thread.status === 'locked'" class="status-badge"><LockOutlined /> 已锁定</span>
+          </span>
+          <span>{{ thread.title }}</span>
         </h1>
 
         <a-alert
@@ -291,7 +306,7 @@ onMounted(async () => {
           type="success"
           show-icon
           class="featured-banner"
-          message="🏅 本帖已被官方收录"
+          message="本帖已被官方收录"
         />
 
         <div class="author-line">
@@ -304,11 +319,17 @@ onMounted(async () => {
           </div>
           <div class="spacer" />
           <template v-if="canManageThread">
-            <a-button size="small" @click="router.push(`/threads/${thread.id}/edit`)">编辑</a-button>
-            <a-button size="small" danger @click="onDeleteThread">删除</a-button>
+            <a-button size="small" @click="router.push(`/threads/${thread.id}/edit`)">
+              <EditOutlined /> 编辑
+            </a-button>
+            <a-button size="small" danger @click="onDeleteThread">
+              <DeleteOutlined /> 删除
+            </a-button>
           </template>
           <a-dropdown v-if="isAdmin">
-            <a-button size="small" :loading="adminActing">管理 ▾</a-button>
+            <a-button size="small" :loading="adminActing" aria-label="帖子管理">
+              <MoreOutlined /> 管理
+            </a-button>
             <template #overlay>
               <a-menu>
                 <a-menu-item key="pin" @click="adminToggle('pin')">
@@ -348,21 +369,22 @@ onMounted(async () => {
         </div>
 
         <div class="action-line">
-          <a-button :type="liked ? 'primary' : 'default'" shape="round" @click="onToggleThreadLike">
-            👍 {{ liked ? '已赞' : '点赞' }} {{ likeCount }}
+          <a-button :type="liked ? 'primary' : 'default'" @click="onToggleThreadLike">
+            <LikeOutlined /> {{ liked ? '已赞' : '点赞' }} {{ likeCount }}
           </a-button>
-          <a-button shape="round" @click="openHeat">🔥 加热 {{ thread.heat_count || '' }}</a-button>
-          <a-button shape="round" @click="startReply()">💬 回复</a-button>
+          <a-button @click="openHeat"><FireOutlined /> 加热 {{ thread.heat_count || '' }}</a-button>
+          <a-button @click="startReply()"><MessageOutlined /> 回复</a-button>
           <a-button
             v-if="!canManageThread"
             type="text"
             class="report-btn"
             @click="openReport('thread', thread.id)"
-          >⚠ 举报</a-button>
+          ><WarningOutlined /> 举报</a-button>
         </div>
       </a-card>
 
       <a-card
+        class="replies-panel"
         :title="`全部回复（${thread.reply_count}）`"
         :body-style="{ padding: posts.length ? 0 : undefined }"
       >
@@ -378,9 +400,11 @@ onMounted(async () => {
               <MarkdownView :html="p.content_html" />
               <div class="post-actions">
                 <a-button type="text" size="small" @click="onTogglePostLike(p)">
-                  👍 {{ postLikeState(p).count || '' }}
+                  <LikeOutlined /> {{ postLikeState(p).count || '' }}
                 </a-button>
-                <a-button type="text" size="small" @click="startReply(p)">回复</a-button>
+                <a-button type="text" size="small" @click="startReply(p)">
+                  <MessageOutlined /> 回复
+                </a-button>
                 <a-button v-if="canManagePost(p)" type="text" size="small" danger @click="onDeletePost(p)">
                   删除
                 </a-button>
@@ -390,7 +414,7 @@ onMounted(async () => {
                   size="small"
                   class="report-btn"
                   @click="openReport('post', p.id)"
-                >举报</a-button>
+                ><WarningOutlined /> 举报</a-button>
               </div>
 
               <!-- 嵌套回复 -->
@@ -440,7 +464,7 @@ onMounted(async () => {
 
       <a-modal
         v-model:open="heatOpen"
-        title="🔥 给帖子加热"
+        title="给帖子加热"
         :confirm-loading="heatSubmitting"
         ok-text="加热"
         cancel-text="取消"
@@ -477,7 +501,7 @@ onMounted(async () => {
         />
       </a-modal>
 
-      <a-card id="reply-editor" :title="replyTo ? `回复 @${replyTo.author?.nickname || replyTo.author?.username}` : '发表回复'">
+      <a-card id="reply-editor" class="reply-editor-panel" :title="replyTo ? `回复 @${replyTo.author?.nickname || replyTo.author?.username}` : '发表回复'">
         <template v-if="replyTo" #extra>
           <a-button type="text" size="small" @click="replyTo = null">取消引用</a-button>
         </template>
@@ -524,10 +548,34 @@ onMounted(async () => {
 }
 
 .title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
   font-size: 22px;
   font-weight: 600;
   line-height: 1.4;
   margin: 0 0 16px;
+}
+
+.title-flags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 6px;
+  border: 1px solid var(--ant-color-border);
+  border-radius: 5px;
+  color: var(--ant-color-text-secondary);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 16px;
+  vertical-align: middle;
 }
 
 .author-line {
@@ -569,6 +617,7 @@ onMounted(async () => {
 
 .action-line {
   display: flex;
+  flex-wrap: wrap;
   gap: 12px;
   margin-top: 16px;
 }
@@ -625,7 +674,8 @@ onMounted(async () => {
   margin-top: 8px;
   padding: 8px 12px;
   background: var(--ant-color-fill-quaternary, #fafafa);
-  border-radius: 8px;
+  border: 1px solid var(--ant-color-border-secondary);
+  border-radius: 6px;
 
   .reply {
     display: flex;
@@ -653,5 +703,30 @@ onMounted(async () => {
   display: flex;
   justify-content: flex-end;
   margin-top: 12px;
+}
+
+@media (max-width: 640px) {
+  .thread-panel :deep(.ant-card-body),
+  .replies-panel :deep(.ant-card-body),
+  .reply-editor-panel :deep(.ant-card-body) {
+    padding: 16px;
+  }
+
+  .title {
+    font-size: 20px;
+  }
+
+  .author-line {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .author-line .spacer {
+    display: none;
+  }
+
+  .post {
+    padding: 14px 0;
+  }
 }
 </style>

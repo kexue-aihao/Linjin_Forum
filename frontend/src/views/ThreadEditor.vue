@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
+import { BarChartOutlined, DeleteOutlined, PlusOutlined } from '@ant-design/icons-vue'
 import { createThread, fetchBoards, fetchThread, updateThread, type PollPayload } from '@/api/forum'
 import type { Board } from '@/types'
 import { useUserStore } from '@/stores/user'
@@ -123,7 +124,13 @@ onMounted(async () => {
 </script>
 
 <template>
-  <a-card :title="isEdit ? '编辑帖子' : '发布新帖'" class="editor-card">
+  <div class="editor-page">
+    <div class="editor-intro">
+      <div class="eyebrow">社区创作</div>
+      <h1>{{ isEdit ? '编辑帖子' : '发布新帖' }}</h1>
+      <p>把想法写清楚，方便更多人参与讨论。</p>
+    </div>
+    <a-card :bordered="true" class="editor-card">
     <a-form layout="vertical">
       <a-form-item label="版块" required>
         <a-select
@@ -162,7 +169,7 @@ onMounted(async () => {
         <a-form-item>
           <a-space>
             <a-switch v-model:checked="enablePoll" />
-            <span>📊 添加投票</span>
+            <span><BarChartOutlined /> 添加投票</span>
           </a-space>
         </a-form-item>
         <a-form-item v-if="enablePoll" class="poll-builder-item">
@@ -184,14 +191,14 @@ onMounted(async () => {
                 danger
                 :disabled="pollOptions.length <= 2"
                 @click="removePollOption(idx)"
-              >✕</a-button>
+              ><DeleteOutlined /></a-button>
             </div>
             <a-button
               type="dashed"
               block
               :disabled="pollOptions.length >= 20"
               @click="addPollOption"
-            >+ 添加选项（{{ pollOptions.length }}/20）</a-button>
+            ><PlusOutlined /> 添加选项（{{ pollOptions.length }}/20）</a-button>
             <div class="poll-config">
               <span>
                 每人最多可选
@@ -230,13 +237,44 @@ onMounted(async () => {
         </a-space>
       </a-form-item>
     </a-form>
-  </a-card>
+    </a-card>
+  </div>
 </template>
 
-<style scoped>
-.editor-card {
+<style scoped lang="scss">
+.editor-page {
   max-width: 860px;
   margin: 0 auto;
+}
+
+.editor-intro {
+  margin: 4px 0 18px;
+
+  .eyebrow {
+    color: var(--ant-color-primary);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+  }
+
+  h1 {
+    margin: 6px 0 4px;
+    font-size: 26px;
+    line-height: 1.25;
+    letter-spacing: -0.3px;
+  }
+
+  p {
+    margin: 0;
+    color: var(--ant-color-text-secondary);
+    font-size: 14px;
+  }
+}
+
+.editor-card {
+  :deep(.ant-card-body) {
+    padding: 24px;
+  }
 }
 
 .poll-builder {
@@ -244,9 +282,9 @@ onMounted(async () => {
   flex-direction: column;
   gap: 10px;
   padding: 14px;
-  border: 1px dashed var(--ant-color-border, #d9d9d9);
-  border-radius: 8px;
-  background: var(--ant-color-fill-quaternary, #fafafa);
+  border: 1px solid var(--ant-color-border, #d8d1c6);
+  border-radius: 7px;
+  background: var(--ant-color-fill-quaternary, #f2eee8);
 }
 
 .poll-option-row {
@@ -265,5 +303,22 @@ onMounted(async () => {
 
 .poll-tip {
   font-size: 12.5px;
+}
+
+@media (max-width: 640px) {
+  .editor-card {
+    :deep(.ant-card-body) {
+      padding: 16px;
+    }
+  }
+
+  .editor-intro h1 {
+    font-size: 23px;
+  }
+
+  .poll-config {
+    align-items: flex-start;
+    flex-direction: column;
+  }
 }
 </style>

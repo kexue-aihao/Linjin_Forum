@@ -2,6 +2,16 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
+import {
+  BellOutlined,
+  BulbFilled,
+  BulbOutlined,
+  CalendarOutlined,
+  EditOutlined,
+  FireOutlined,
+  MailOutlined,
+  SearchOutlined,
+} from '@ant-design/icons-vue'
 import { useThemeStore } from '@/stores/theme'
 import { useUserStore } from '@/stores/user'
 import { useSiteStore } from '@/stores/site'
@@ -101,7 +111,7 @@ onBeforeUnmount(() => {
   <a-layout class="main-layout">
     <a-layout-header class="header">
       <div class="logo" @click="router.push('/')">
-        <span class="logo-icon">🔥</span>
+        <FireOutlined class="logo-icon" aria-hidden="true" />
         <span class="logo-text">{{ siteStore.name }}</span>
       </div>
 
@@ -109,36 +119,60 @@ onBeforeUnmount(() => {
         <a-input-search
           v-model:value="searchInput"
           placeholder="搜索帖子…"
+          :enter-button="false"
           @search="onSearch"
-        />
+        ><template #prefix><SearchOutlined /></template></a-input-search>
       </div>
 
       <div class="header-right">
-        <a-button type="text" class="theme-btn" @click="themeStore.toggle()">
-          {{ themeStore.isDark ? '☀️' : '🌙' }}
-        </a-button>
+        <a-tooltip :title="themeStore.isDark ? '切换到亮色主题' : '切换到暗色主题'">
+          <a-button
+            type="text"
+            class="icon-btn theme-btn"
+            :aria-label="themeStore.isDark ? '切换到亮色主题' : '切换到暗色主题'"
+            @click="themeStore.toggle()"
+          >
+            <BulbFilled v-if="themeStore.isDark" />
+            <BulbOutlined v-else />
+          </a-button>
+        </a-tooltip>
 
         <template v-if="loggedIn">
           <a-tooltip :title="`当前积分 ${points}，加热帖子时消耗`">
             <a-button
               size="small"
               class="checkin-btn"
-              :type="checkedToday ? 'default' : 'primary'"
-              :loading="checkinLoading"
-              @click="onCheckin"
-            >{{ checkedToday ? `✓ 已签到 · ${points}` : '📅 签到' }}</a-button>
+            :type="checkedToday ? 'default' : 'primary'"
+            :loading="checkinLoading"
+            @click="onCheckin"
+          >
+            <CalendarOutlined />
+            {{ checkedToday ? `已签到 · ${points}` : '签到' }}
+          </a-button>
           </a-tooltip>
           <a-tooltip title="通知">
             <a-badge :count="noticeUnread" :offset="[-2, 6]" size="small">
-              <a-button type="text" class="icon-btn" @click="router.push('/notifications')">🔔</a-button>
+              <a-button
+                type="text"
+                class="icon-btn"
+                aria-label="通知"
+                @click="router.push('/notifications')"
+              ><BellOutlined /></a-button>
             </a-badge>
           </a-tooltip>
           <a-tooltip title="私信">
             <a-badge :count="msgUnread" :offset="[-2, 6]" size="small">
-              <a-button type="text" class="icon-btn" @click="router.push('/messages')">✉️</a-button>
+              <a-button
+                type="text"
+                class="icon-btn"
+                aria-label="私信"
+                @click="router.push('/messages')"
+              ><MailOutlined /></a-button>
             </a-badge>
           </a-tooltip>
-          <a-button type="primary" class="post-btn" @click="router.push('/threads/new')">发帖</a-button>
+          <a-button type="primary" class="post-btn" @click="router.push('/threads/new')">
+            <EditOutlined /> 发帖
+          </a-button>
           <a-dropdown>
             <a-avatar
               class="avatar"
@@ -161,7 +195,7 @@ onBeforeUnmount(() => {
           </a-dropdown>
         </template>
         <template v-else>
-          <a-button type="link" @click="router.push('/login')">登录</a-button>
+          <a-button type="text" @click="router.push('/login')">登录</a-button>
           <a-button type="primary" @click="router.push('/register')">注册</a-button>
         </template>
       </div>
@@ -185,9 +219,10 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: 16px;
+  height: 58px;
   padding: 0 24px;
   background: var(--header-bg, #fff);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+  border-bottom: 1px solid var(--ant-color-border-secondary, #e8e2d9);
 
   :global(.ant-layout-header) {
     line-height: normal;
@@ -205,7 +240,8 @@ onBeforeUnmount(() => {
 }
 
 .logo-icon {
-  font-size: 22px;
+  color: var(--ant-color-primary);
+  font-size: 20px;
 }
 
 .search-box {
@@ -225,8 +261,14 @@ onBeforeUnmount(() => {
 }
 
 .icon-btn {
-  font-size: 16px;
-  padding: 4px 8px;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  font-size: 17px;
+}
+
+.theme-btn {
+  color: var(--ant-color-text-secondary);
 }
 
 .post-btn {
@@ -250,5 +292,36 @@ onBeforeUnmount(() => {
   text-align: center;
   color: var(--ant-color-text-tertiary, #999);
   padding: 16px;
+}
+
+@media (max-width: 640px) {
+  .header {
+    gap: 8px;
+    padding: 0 12px;
+  }
+
+  .logo {
+    gap: 6px;
+    font-size: 16px;
+  }
+
+  .logo-text {
+    max-width: 108px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .header-right {
+    gap: 2px;
+  }
+
+  .header-right > :deep(.ant-btn-primary) {
+    padding-inline: 10px;
+  }
+
+  .content {
+    padding: 16px 12px;
+  }
 }
 </style>

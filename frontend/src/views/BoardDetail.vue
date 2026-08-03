@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { EditOutlined } from '@ant-design/icons-vue'
 import { fetchBoard, fetchThreads } from '@/api/forum'
 import type { Board, Thread } from '@/types'
 import ThreadListItem from '@/components/ThreadListItem.vue'
@@ -57,7 +58,7 @@ onMounted(async () => {
 
 <template>
   <div class="board-detail">
-    <a-card v-if="board" class="board-head" :body-style="{ padding: '16px 20px' }">
+    <a-card v-if="board" class="board-head" :body-style="{ padding: '18px 20px' }">
       <a-breadcrumb class="crumb">
         <a-breadcrumb-item><a @click="router.push('/')">首页</a></a-breadcrumb-item>
         <a-breadcrumb-item>{{ board.name }}</a-breadcrumb-item>
@@ -67,9 +68,9 @@ onMounted(async () => {
       <div class="board-stats">{{ board.thread_count }} 主题 · {{ board.post_count }} 回复</div>
     </a-card>
 
-    <a-card :body-style="{ padding: 0 }">
+    <a-card class="feed-panel" :body-style="{ padding: 0 }">
       <div class="feed-header">
-        <a-radio-group v-model:value="sort" button-style="solid" size="small">
+        <a-radio-group v-model:value="sort" class="sort-switch" size="small">
           <a-radio-button value="latest">最新</a-radio-button>
           <a-radio-button value="hot">热门</a-radio-button>
         </a-radio-group>
@@ -77,7 +78,7 @@ onMounted(async () => {
         <a-button
           type="primary"
           @click="router.push({ path: '/threads/new', query: { board_id: boardId } })"
-        >在本版发帖</a-button>
+        ><EditOutlined /> 在本版发帖</a-button>
       </div>
       <a-spin :spinning="loading">
         <template v-if="threads.length">
@@ -109,8 +110,9 @@ onMounted(async () => {
 }
 
 .board-title {
-  font-size: 20px;
+  font-size: 24px;
   font-weight: 600;
+  letter-spacing: -0.2px;
 }
 
 .board-desc {
@@ -134,6 +136,23 @@ onMounted(async () => {
   .spacer {
     flex: 1;
   }
+
+  :deep(.ant-radio-button-wrapper) {
+    background: transparent;
+    border-color: transparent;
+    color: var(--ant-color-text-secondary);
+  }
+
+  :deep(.ant-radio-button-wrapper-checked) {
+    background: var(--ant-color-fill-tertiary);
+    border-color: var(--ant-color-border);
+    color: var(--ant-color-text);
+    box-shadow: none;
+  }
+}
+
+.feed-panel {
+  overflow: hidden;
 }
 
 .pager {

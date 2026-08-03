@@ -9,8 +9,16 @@ const themeStore = useThemeStore()
 const themeConfig = computed(() => ({
   algorithm: themeStore.isDark ? theme.darkAlgorithm : theme.defaultAlgorithm,
   token: {
-    colorPrimary: '#1677ff',
-    borderRadius: 8,
+    colorPrimary: themeStore.isDark ? '#d4796c' : '#a94a3e',
+    colorLink: themeStore.isDark ? '#e28d80' : '#8f3f35',
+    colorBgLayout: themeStore.isDark ? '#1d1c1a' : '#f4f1eb',
+    colorBgContainer: themeStore.isDark ? '#282725' : '#fffdf9',
+    colorBgElevated: themeStore.isDark ? '#302e2b' : '#fffdf9',
+    colorBorder: themeStore.isDark ? '#44413b' : '#d8d1c6',
+    colorBorderSecondary: themeStore.isDark ? '#393732' : '#e8e2d9',
+    colorText: themeStore.isDark ? '#f1eee8' : '#242321',
+    colorTextSecondary: themeStore.isDark ? '#b8b1a7' : '#6f6a61',
+    borderRadius: 7,
   },
 }))
 </script>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { EditOutlined } from '@ant-design/icons-vue'
 import { useUserStore } from '@/stores/user'
 import { fetchBoards, fetchTags, fetchThreads } from '@/api/forum'
 import type { Board, Tag, Thread } from '@/types'
@@ -59,20 +60,22 @@ onMounted(async () => {
 <template>
   <div class="home">
     <div class="feed">
-      <a-card :body-style="{ padding: 0 }">
+      <a-card class="feed-panel" :body-style="{ padding: 0 }">
         <div class="feed-header">
-          <a-radio-group v-model:value="sort" button-style="solid" size="small">
+          <a-radio-group v-model:value="sort" class="sort-switch" size="small">
             <a-radio-button value="latest">最新</a-radio-button>
             <a-radio-button value="hot">热门</a-radio-button>
           </a-radio-group>
           <a-tag
             v-if="activeTag"
             closable
-            color="blue"
+            class="active-filter"
             @close="router.push('/')"
           >#{{ activeTag }}</a-tag>
           <div class="spacer" />
-          <a-button type="primary" @click="router.push('/threads/new')">✍️ 发帖</a-button>
+          <a-button type="primary" @click="router.push('/threads/new')">
+            <EditOutlined /> 发帖
+          </a-button>
         </div>
         <a-spin :spinning="loading">
           <template v-if="threads.length">
@@ -92,7 +95,7 @@ onMounted(async () => {
     </div>
 
     <aside class="sidebar">
-      <a-card title="版块" size="small" class="sidebar-card">
+      <a-card title="版块" size="small" class="sidebar-card" :body-style="{ padding: '8px 16px 14px' }">
         <div
           v-for="b in boards"
           :key="b.id"
@@ -108,7 +111,7 @@ onMounted(async () => {
         <a-empty v-if="!boards.length" :image-style="{ height: '40px' }" description="暂无版块" />
       </a-card>
 
-      <a-card title="热门标签" size="small" class="sidebar-card">
+      <a-card title="热门标签" size="small" class="sidebar-card" :body-style="{ padding: '12px 16px 16px' }">
         <div class="tag-cloud">
           <a-tag
             v-for="t in tags.slice(0, 20)"
@@ -131,6 +134,11 @@ onMounted(async () => {
   align-items: flex-start;
 }
 
+.feed-panel,
+.sidebar-card {
+  overflow: hidden;
+}
+
 .feed {
   flex: 1;
   min-width: 0;
@@ -146,6 +154,25 @@ onMounted(async () => {
   .spacer {
     flex: 1;
   }
+
+  :deep(.ant-radio-button-wrapper) {
+    background: transparent;
+    border-color: transparent;
+    color: var(--ant-color-text-secondary);
+  }
+
+  :deep(.ant-radio-button-wrapper-checked) {
+    background: var(--ant-color-fill-tertiary);
+    border-color: var(--ant-color-border);
+    color: var(--ant-color-text);
+    box-shadow: none;
+  }
+}
+
+.active-filter {
+  background: var(--ant-color-primary-bg);
+  border-color: transparent;
+  color: var(--ant-color-primary);
 }
 
 .pager {
@@ -176,7 +203,7 @@ onMounted(async () => {
   cursor: pointer;
 
   &:hover {
-    background: var(--ant-color-fill-quaternary, #fafafa);
+    background: var(--ant-color-fill-quaternary, #f2eee8);
   }
 
   .board-name {

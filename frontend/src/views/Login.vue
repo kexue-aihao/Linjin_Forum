@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
+import { GithubFilled, GoogleOutlined, LockOutlined } from '@ant-design/icons-vue'
 import { login, loginTOTP, loginTelegram } from '@/api/auth'
 import { useUserStore } from '@/stores/user'
 import { useSiteStore } from '@/stores/site'
@@ -88,7 +89,14 @@ onMounted(async () => {
 
 <template>
   <div class="auth-page">
-    <a-card class="auth-card" :title="`登录${siteStore.name}`">
+    <div class="auth-shell">
+      <div class="auth-heading">
+        <div class="auth-mark"><LockOutlined /></div>
+        <div class="auth-kicker">欢迎回来</div>
+        <h1>登录{{ siteStore.name }}</h1>
+        <p>继续参与你关心的话题。</p>
+      </div>
+      <a-card class="auth-card" :bordered="true">
       <a-tabs v-model:active-key="mode" centered>
         <a-tab-pane key="password" tab="密码登录" />
         <a-tab-pane key="totp" tab="验证码登录" />
@@ -118,17 +126,19 @@ onMounted(async () => {
           <div class="totp-hint">需先在「设置 → 二步验证」中绑定验证器</div>
         </a-form-item>
 
-        <a-button type="primary" html-type="submit" block :loading="loading">登 录</a-button>
+      <a-button type="primary" html-type="submit" block :loading="loading">
+        <LockOutlined /> 登录
+      </a-button>
       </a-form>
 
       <template v-if="hasOAuth">
         <a-divider style="font-size: 12px; color: #999">或使用第三方账号登录</a-divider>
         <div class="oauth-row">
           <a-button v-if="siteStore.oauth.github" block @click="oauthLogin('github')">
-            <span class="oauth-icon"></span> 使用 GitHub 登录
+            <GithubFilled class="oauth-icon" /> 使用 GitHub 登录
           </a-button>
           <a-button v-if="siteStore.oauth.google" block @click="oauthLogin('google')">
-            <span class="oauth-icon">G</span> 使用 Google 登录
+            <GoogleOutlined class="oauth-icon" /> 使用 Google 登录
           </a-button>
           <div
             v-if="siteStore.oauth.telegram.enabled"
@@ -141,7 +151,8 @@ onMounted(async () => {
       <div class="auth-footer">
         还没有账号？<router-link to="/register">立即注册</router-link>
       </div>
-    </a-card>
+      </a-card>
+    </div>
   </div>
 </template>
 
@@ -150,13 +161,59 @@ onMounted(async () => {
   display: flex;
   justify-content: center;
   align-items: center;
-  min-height: 100vh;
-  padding: 24px;
+  min-height: calc(100vh - 58px);
+  padding: 40px 24px;
+  background: var(--page-bg);
+}
+
+.auth-shell {
+  width: 100%;
+  max-width: 420px;
+}
+
+.auth-heading {
+  margin-bottom: 18px;
+  text-align: center;
+
+  .auth-mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    margin-bottom: 12px;
+    border: 1px solid var(--ant-color-border);
+    border-radius: 50%;
+    color: var(--ant-color-primary);
+    background: var(--ant-color-bg-container);
+  }
+
+  .auth-kicker {
+    color: var(--ant-color-primary);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+  }
+
+  h1 {
+    margin: 6px 0 4px;
+    font-size: 25px;
+    line-height: 1.25;
+  }
+
+  p {
+    margin: 0;
+    color: var(--ant-color-text-secondary);
+    font-size: 14px;
+  }
 }
 
 .auth-card {
   width: 100%;
-  max-width: 400px;
+
+  :deep(.ant-card-body) {
+    padding: 24px;
+  }
 }
 
 .auth-footer {
@@ -176,8 +233,8 @@ onMounted(async () => {
   gap: 8px;
 
   .oauth-icon {
-    font-weight: 700;
     margin-right: 4px;
+    font-size: 16px;
   }
 }
 
@@ -185,5 +242,16 @@ onMounted(async () => {
   display: flex;
   justify-content: center;
   min-height: 40px;
+}
+
+@media (max-width: 480px) {
+  .auth-page {
+    align-items: flex-start;
+    padding: 28px 12px 32px;
+  }
+
+  .auth-card :deep(.ant-card-body) {
+    padding: 18px 16px;
+  }
 }
 </style>
