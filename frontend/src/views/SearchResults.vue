@@ -58,7 +58,7 @@ onMounted(() => {
     <a-card :body-style="{ padding: '16px 20px' }">
       <a-input-search
         v-model:value="input"
-        placeholder="搜索帖子标题与内容…"
+        placeholder="搜索标题、正文和回复内容…"
         enter-button="搜索"
         size="large"
         @search="submit"
